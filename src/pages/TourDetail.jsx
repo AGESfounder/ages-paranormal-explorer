@@ -48,6 +48,7 @@ import { addStopByName } from '@/lib/addTourStops';
 import { parkingDisplay } from '@/lib/parkingLabel';
 import tourRouteGeometry from '@/lib/tourRouteGeometry';
 import readTourSnapshot from '@/lib/readTourSnapshot';
+import upgradeTourContent, { needsFullContent } from '@/lib/upgradeTourContent';
 import TourBuildPrompt from '@/components/TourBuildPrompt';
 import RepairTourAction from '@/components/RepairTourAction';
 import RebuildTourAction from '@/components/RebuildTourAction';
@@ -84,6 +85,9 @@ export default function TourDetail() {
   const [parkingSaving, setParkingSaving] = useState(false);
   const [travelMode, setTravelMode] = useState('mixed');
   const [isOfflineCached, setIsOfflineCached] = useState(false);
+  // Progress of the tour-wide content fill (see the effect below).
+  const [contentFill, setContentFill] = useState(null);
+  const contentFillRef = useRef(null);
 
   const [amenities, setAmenities] = useState([]);
   const [amenitySheetOpen, setAmenitySheetOpen] = useState(false);
@@ -233,6 +237,25 @@ export default function TourDetail() {
         }
       })
       .catch(e => console.error('Route order repair failed:', e));
+  }, [loading, tour, stops]);
+
+  // Every stop gets its full write-up when the TOUR is opened, not only when
+  // that one stop happens to be opened on its own, so a tour can no longer sit
+  // at build-summary length with a short stop nobody fixes. Runs once per tour
+  // per visit, never on a validated tour, and the plan/energy gate inside
+  // decides whether it may run at all.
+  useEffect(() => {
+    if (loading || !tour || !stops.length) return;
+    if (contentFillRef.current === tour.id) return;
+    contentFillRef.current = tour.id;
+    if (tour.verified === true || !stops.some(needsFullContent)) return;
+    setContentFill({ completed: 0, total: 0 });
+    upgradeTourContent(tour, stops, (completed, total) => setContentFill({ completed, total }))
+      .then(result => {
+        if (result?.stops) setStops(result.stops);
+      })
+      .catch(e => console.error('Content fill skipped:', e))
+      .finally(() => setContentFill(null));
   }, [loading, tour, stops]);
 
   useEffect(() => {
@@ -750,6 +773,13 @@ export default function TourDetail() {
         </div>
 
         <TourBuildStatus status={tour.build_status} />
+        {contentFill && (
+          <div className="p-3 rounded-xl border border-primary/20 bg-primary/5">
+            <p className="text-[10px] text-muted-foreground italic animate-glow-pulse">
+              Be Patient: Writing full detail for every stop…{contentFill.total ? ` ${contentFill.completed} of ${contentFill.total}` : ''}
+            </p>
+          </div>
+        )}
         <TourAddressCorrection
           tour={tour}
           stops={stops}
