@@ -356,9 +356,9 @@ const sync = workflow.indexOf('script: npx cap sync android');
 const verify = workflow.indexOf('npm run verify:android-native-plugins');
 const compile = workflow.indexOf('./gradlew assembleRelease bundleRelease');
 check('Android workflow orders web build, Android sync, static gate, then Gradle', build >= 0 && sync > build && verify > sync && compile > verify);
-check('Current CI and native metadata identify Android Build 35 alongside iOS Build 43',
-  workflow.includes('Verify Android Version 35 and native plugin wiring before Gradle')
-  && /\bversionCode\s+35\b/.test(gradle)
+check('Current CI and native metadata identify Android Build 36 alongside iOS Build 43',
+  workflow.includes('Verify Android Version 36 and native plugin wiring before Gradle')
+  && /\bversionCode\s+36\b/.test(gradle)
   && read('ios/App/App.xcodeproj/project.pbxproj').includes('CURRENT_PROJECT_VERSION = 43;'));
 check('Android workflow keeps signing and signature verification', workflow.includes('- ages-explorer-upload') && workflow.includes('jarsigner -verify -verbose -certs'));
 
