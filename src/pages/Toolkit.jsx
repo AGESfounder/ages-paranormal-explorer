@@ -60,10 +60,10 @@ const DEFAULT_TOOLS = [
   { name: 'Vibration Communicator', icon: Zap, desc: 'Detect energy disturbances via phone sensors + video record', type: 'rem' },
   { name: 'Yes/No/IDK Sweeper', icon: MessageCircle, desc: 'Sweep Yes · No · I Don\'t Know — motion-triggered answer + screen record', type: 'yesno' },
   { name: 'Environmental Anomaly Monitor', icon: Gauge, desc: 'Barometric + magnetic field meter — logs departures from the room baseline', type: 'environment' },
-  // SIEG — Septer Inquiry Evidence Gleaner. The bay that was kept empty now holds
+  // SIEG — Specter Inquiry Evidence Gleaner. The bay that was kept empty now holds
   // the integrated session tool: seven of the rack's tools run at once, over one
   // clock, and the whole screen is recorded as one file. Investigator and higher.
-  { name: 'SIEG', icon: Gauge, stencil: 'SIEG', desc: 'Septer Inquiry Evidence Gleaner — 7 tools at once', type: 'sieg' },
+  { name: 'SIEG', icon: Gauge, stencil: 'SIEG', desc: 'Specter Inquiry Evidence Gleaner — 7 tools at once', type: 'sieg' },
   { name: 'Weather Monitor', icon: Cloud, desc: 'Real-time local weather conditions', type: 'weather' },
   { name: 'Moon Phase', icon: Moon, desc: 'Current moon phase & illumination', type: 'moon' },
   { name: 'Paranormal Research: Terms', icon: Search, desc: 'Comprehensive research database & field manual', type: 'research' },
@@ -1287,12 +1287,12 @@ Best Practices
 },
 {
 name: 'SIEG',
-short: 'Septer Inquiry Evidence Gleaner — 7 Tools at Once',
-detail: `SIEG (Septer Inquiry Evidence Gleaner) in Ghost Hunting
+short: 'Specter Inquiry Evidence Gleaner — 7 Tools at Once',
+detail: `SIEG (Specter Inquiry Evidence Gleaner) in Ghost Hunting
 
 What Is SIEG?
 
-SIEG — the Septer Inquiry Evidence Gleaner — is an integrated session tool that runs seven of the rack's tools at once, over one clock, and records the entire screen as a single file. Instead of opening one tool at a time, an investigator starts a SIEG session and lets the acoustic sweeper, term sweeper, alphabet sweeper, yes/no sweeper, vibration communicator, environmental monitor, and anomaly camera all run together for a set duration.
+SIEG — the Specter Inquiry Evidence Gleaner — is an integrated session tool that runs seven of the rack's tools at once, over one clock, and records the entire screen as a single file. Instead of opening one tool at a time, an investigator starts a SIEG session and lets the acoustic sweeper, term sweeper, alphabet sweeper, yes/no sweeper, vibration communicator, environmental monitor, and anomaly camera all run together for a set duration.
 
 Scientific Theory
 

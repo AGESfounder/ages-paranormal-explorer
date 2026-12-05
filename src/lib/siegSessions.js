@@ -1,4 +1,4 @@
-// SIEG — Septer Inquiry Evidence Gleaner. Session definitions and shared copy.
+// SIEG — Specter Inquiry Evidence Gleaner. Session definitions and shared copy.
 //
 // SIEG is an integrated paranormal investigation system: it runs seven of the
 // rack's tools at once over one session, on one clock, and records the whole
