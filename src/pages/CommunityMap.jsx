@@ -70,8 +70,9 @@ export default function CommunityMap() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
 
-  // Admins remove a shared sighting for good; the map regroups from what's left.
-  const handleEvidenceDeleted = (evidence) => {
+  // Admin moderation (hide or delete) drops the sighting from the public map;
+  // the map regroups from what's left.
+  const handleEvidenceRemoved = (evidence) => {
     setPins(prev => prev.filter(p => p.id !== evidence.id));
     setViewingEvidence(prev => (prev?.id === evidence.id ? null : prev));
   };
@@ -231,7 +232,7 @@ export default function CommunityMap() {
                           onView={setViewingEvidence}
                           onReport={setReportingPin}
                           isAdmin={isAdmin}
-                          onDeleted={handleEvidenceDeleted}
+                          onRemoved={handleEvidenceRemoved}
                         />
                       </Popup>
                     </Marker>
@@ -250,7 +251,7 @@ export default function CommunityMap() {
         open={!!viewingEvidence}
         onOpenChange={(v) => !v && setViewingEvidence(null)}
         isAdmin={isAdmin}
-        onDeleted={handleEvidenceDeleted}
+        onRemoved={handleEvidenceRemoved}
       />
       <ReportContentDialog
         open={!!reportingPin}
