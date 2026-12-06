@@ -1,5 +1,6 @@
 import React from 'react';
 import { FileText, Image, Video, ClipboardList, Users, Flag, Eye, Layers } from 'lucide-react';
+import AdminDeleteEvidenceButton from '@/components/AdminDeleteEvidenceButton';
 
 const typeIcons = { evp: ClipboardList, photo: Image, video: Video, note: FileText };
 const typeLabel = { evp: 'EVP', photo: 'Photograph', video: 'Video', note: 'Note' };
@@ -13,7 +14,7 @@ const typeColors = {
 // Renders a Leaflet popup for either a single evidence pin or a stack of
 // evidence pins at the same coordinates. Each item in a stack gets its own
 // row with title, type, author, date, and View/Report actions.
-export default function StackedEvidencePopup({ group, authorNames, onView, onReport }) {
+export default function StackedEvidencePopup({ group, authorNames, onView, onReport, isAdmin = false, onDeleted }) {
   // Single pin — same layout as the original popup
   if (group.length === 1) {
     const pin = group[0];
@@ -45,6 +46,7 @@ export default function StackedEvidencePopup({ group, authorNames, onView, onRep
           >
             <Flag className="w-3 h-3" /> Report
           </button>
+          {isAdmin && <AdminDeleteEvidenceButton evidence={pin} onDeleted={onDeleted} />}
         </div>
       </div>
     );
@@ -84,6 +86,7 @@ export default function StackedEvidencePopup({ group, authorNames, onView, onRep
                     <button onClick={() => onReport(pin)} className="flex items-center gap-0.5 text-[10px] text-destructive hover:underline">
                       <Flag className="w-2.5 h-2.5" /> Report
                     </button>
+                    {isAdmin && <AdminDeleteEvidenceButton evidence={pin} onDeleted={onDeleted} compact />}
                   </div>
                 </div>
               </div>

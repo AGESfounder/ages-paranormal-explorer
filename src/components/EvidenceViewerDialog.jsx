@@ -2,10 +2,11 @@ import React from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { MapPin, Calendar, User, Star } from 'lucide-react';
 import EvidenceMedia from '@/components/EvidenceMedia';
+import AdminDeleteEvidenceButton from '@/components/AdminDeleteEvidenceButton';
 
 const typeLabel = { evp: 'EVP', photo: 'Photograph', video: 'Video', note: 'Note' };
 
-export default function EvidenceViewerDialog({ evidence, authorName, open, onOpenChange }) {
+export default function EvidenceViewerDialog({ evidence, authorName, open, onOpenChange, isAdmin = false, onDeleted }) {
   if (!evidence) return null;
 
   // Private media is resolved to a short-lived signed URL by EvidenceMedia;
@@ -66,6 +67,12 @@ export default function EvidenceViewerDialog({ evidence, authorName, open, onOpe
               </div>
             )}
           </div>
+
+          {isAdmin && (
+            <div className="flex justify-end border-t border-border/40 pt-2">
+              <AdminDeleteEvidenceButton evidence={evidence} onDeleted={onDeleted} />
+            </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>

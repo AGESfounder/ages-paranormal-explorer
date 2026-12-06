@@ -7,6 +7,7 @@ import PageContainer from '../components/PageContainer';
 import NavBar from '../components/NavBar';
 import SectionHeader from '../components/SectionHeader';
 import { base44 } from '@/api/base44Client';
+import { useAuth } from '@/lib/AuthContext';
 import { haversineMiles } from '@/lib/deviceCapabilities';
 import ReportContentDialog from '@/components/ReportContentDialog';
 import { getBlockedIds } from '@/lib/userBlocks';
@@ -66,6 +67,14 @@ export default function CommunityMap() {
   const [reportingPin, setReportingPin] = useState(null);
   const [authorNames, setAuthorNames] = useState({});
   const [viewingEvidence, setViewingEvidence] = useState(null);
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
+
+  // Admins remove a shared sighting for good; the map regroups from what's left.
+  const handleEvidenceDeleted = (evidence) => {
+    setPins(prev => prev.filter(p => p.id !== evidence.id));
+    setViewingEvidence(prev => (prev?.id === evidence.id ? null : prev));
+  };
 
   useEffect(() => {
     loadPins();
@@ -221,6 +230,8 @@ export default function CommunityMap() {
                           authorNames={authorNames}
                           onView={setViewingEvidence}
                           onReport={setReportingPin}
+                          isAdmin={isAdmin}
+                          onDeleted={handleEvidenceDeleted}
                         />
                       </Popup>
                     </Marker>
@@ -238,6 +249,8 @@ export default function CommunityMap() {
         authorName={viewingEvidence ? authorNames[viewingEvidence.created_by_id] : null}
         open={!!viewingEvidence}
         onOpenChange={(v) => !v && setViewingEvidence(null)}
+        isAdmin={isAdmin}
+        onDeleted={handleEvidenceDeleted}
       />
       <ReportContentDialog
         open={!!reportingPin}
