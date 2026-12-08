@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { computeDurationRange } from '@/lib/narrationLength';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import AdminUsersTab from '@/components/admin/AdminUsersTab';
+import AdminPlanBreakdown from '@/components/admin/AdminPlanBreakdown';
 import TesterResetToggle from '@/components/admin/TesterResetToggle';
 import ContentCompareTab from '@/components/admin/ContentCompareTab';
 import EmptyTourBuilder from '@/components/admin/EmptyTourBuilder';
@@ -122,6 +123,7 @@ export default function Admin() {
         </Tabs>
         {activeTab === 'users' ? (
           <>
+            <AdminPlanBreakdown />
             <TesterResetToggle />
             <AdminUsersTab />
           </>
