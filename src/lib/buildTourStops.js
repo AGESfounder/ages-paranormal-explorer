@@ -5,6 +5,7 @@ import prepareTourStops, { stopIdentity } from '@/lib/prepareTourStops';
 import auditThinTour from '@/lib/auditThinTour';
 import saveTourStopBatch from '@/lib/saveTourStopBatch';
 import finalizeTourBuild from '@/lib/finalizeTourBuild';
+import rewriteAreaIntro from '@/lib/tourIntro';
 
 const builds = new Map();
 
@@ -109,11 +110,22 @@ ${BRAND_RULE_STOP}${ADDRESS_RULE}${CONCLUSION_PHRASE_RULE}`;
     }
     await saveTourStopBatch(tour.id, records);
     const built = await finalizeTourBuild(tour, nonce);
+    // The shell introduction was written before any stop existed, so an area
+    // tour gets its introduction rebuilt from the route that now exists. A
+    // failed rebuild keeps the existing introduction rather than losing it.
+    let finalTour = built.tour;
+    if (tour.tour_category === 'area' || tour.tour_category === 'road_trip') {
+      try {
+        finalTour = await rewriteAreaIntro(built.tour, built.stops);
+      } catch (error) {
+        console.error('Introduction rebuild failed; keeping the existing introduction:', error);
+      }
+    }
     const label = shortfall
       ? { special_circumstance: true, special_circumstance_reason: shortfall }
       : { special_circumstance: false, special_circumstance_reason: '' };
     await base44.entities.Tour.update(tour.id, label);
-    return { ...built, tour: { ...built.tour, ...label } };
+    return { ...built, tour: { ...finalTour, ...label } };
   } catch (error) {
     await base44.entities.Tour.update(tour.id, { build_status: 'needs_review' });
     throw error;

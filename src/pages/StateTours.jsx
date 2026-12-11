@@ -18,6 +18,7 @@ import TourCategoryBadge from '@/components/TourCategoryBadge';
 import TourListItem from '@/components/TourListItem';
 import PullToRefresh from '@/components/PullToRefresh';
 import { useEnergyGate } from '@/hooks/useEnergyGate';
+import { INTRO_COVERAGE_RULE, INTRO_ORDER_RULE } from '@/lib/tourIntro';
 import UpgradePrompt from '@/components/UpgradePrompt';
 
 export default function StateTours() {
@@ -76,7 +77,7 @@ CATEGORY DETERMINATION — choose tour_category carefully based on what the tour
 - "cold_spot": A single haunted location with only 1-4 stops (too small for a full tour).
 
 CRITICAL: If the tour title or destination refers to a TOWN, CITY, or AREA (e.g. "Spirits of the Oldest Town", "Ghosts of Charleston"), the category MUST be "area" — NOT "landmark". A town is not a single property. Only use "landmark" when the tour is entirely within one specific property's grounds (one address).
-- introduction: historical overview + paranormal overview (each 3-4 paragraphs, rich with dates, specific events, eyewitness accounts, local legends) + safety info. Mention "AGES (Accessible Ghost Exploration Solutions) encourages explorers to conduct respectful paranormal investigations while preserving historic locations."
+- introduction: 3-4 paragraphs, rich with dates, specific events, eyewitness accounts and local legends. For a "landmark", "ship" or "cold_spot" tour, cover the property's history, its dark legacy and the atmosphere investigators will meet. For an "area" or "road_trip" tour, introduce the ROUTE instead of one property: name at least four of the locations the tour will visit, one or two sentences each, grouped by neighborhood or shared theme, and never let the most famous location take over. Mention "AGES (Accessible Ghost Exploration Solutions) encourages explorers to conduct respectful paranormal investigations while preserving historic locations."${INTRO_COVERAGE_RULE}${INTRO_ORDER_RULE}
 - conclusion: closing paragraph ending with "Thank you for exploring with AGES — Accessible Ghost Exploration Solutions. Remember that every legend has a story, every location has a history, and every investigation adds to the mystery."
 - difficulty ("easy"/"moderate"/"challenging"), estimated_duration (e.g. "2-3 hours"), total_distance (e.g. "1.5 miles"), start_location_name, start_latitude, start_longitude (real coordinates)
 - tags: array (["Civil War", "Haunted Hotel", etc.]), safety_info, best_time ("Dusk to midnight")

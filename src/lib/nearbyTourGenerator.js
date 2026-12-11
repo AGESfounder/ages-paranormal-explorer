@@ -3,6 +3,7 @@ import { paidGenerate } from '@/lib/paidAi';
 import { findExistingTour } from '@/lib/generateTour';
 import { haversineMiles } from '@/lib/deviceCapabilities';
 import { normalizeAreaTourType } from '@/lib/routeOptimizer';
+import { introRules } from '@/lib/tourIntro';
 
 // Phase 1: Try up to AREA_MAX_ATTEMPTS times to create a new Area tour in a
 // location that doesn't already have one. Each redundant result adds its city
@@ -117,7 +118,7 @@ Include:
 - state: full state name
 - tour_type: "walking", "driving", or "mixed"
 - description: 2-3 compelling sentences about the tour's haunted locations
-- introduction: historical overview + paranormal overview (each 3-4 paragraphs, rich with dates, specific events, eyewitness accounts, local legends) + safety info. Mention "AGES (Accessible Ghost Exploration Solutions) encourages explorers to conduct respectful paranormal investigations while preserving historic locations."
+- introduction: 3-4 paragraphs, rich with dates, specific events, eyewitness accounts and local legends. Introduce the ROUTE, not one property: name at least four of the locations the tour will visit, one or two sentences each, grouped by neighborhood or shared theme, and never let the most famous location take over. Mention "AGES (Accessible Ghost Exploration Solutions) encourages explorers to conduct respectful paranormal investigations while preserving historic locations."${introRules(category)}
 - conclusion: closing paragraph ending with "Thank you for exploring with AGES — Accessible Ghost Exploration Solutions. Remember that every legend has a story, every location has a history, and every investigation adds to the mystery."
 - difficulty: "easy", "moderate", or "challenging"
 - estimated_duration: e.g. "2-3 hours"

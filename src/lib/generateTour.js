@@ -2,6 +2,7 @@ import { base44 } from '@/api/base44Client';
 import { callJson } from '@/lib/llmJson';
 import { US_STATES } from '@/lib/statesData';
 import { stripConclusionOpeners, CONCLUSION_PHRASE_RULE, BRAND_RULE_TOUR, STOP_CONTENT_VERSION, ADDRESS_RULE } from '@/lib/stopContent';
+import { introRules } from '@/lib/tourIntro';
 import { enforceWalkingDistance, normalizeAreaTourType, getWalkingLimit } from '@/lib/routeOptimizer';
 import { getVerifiedCoordsForStops, applyVerifiedCoords } from '@/lib/reuseVerifiedCoords';
 import prepareTourStops from '@/lib/prepareTourStops';
@@ -208,7 +209,7 @@ Return a JSON object with:
 - city: the primary city or area where "${dest}" is located
 - tour_type: "walking", "driving", or "mixed" (per the category rules above)
 - description: 4-6 detailed sentences about the destination's haunted history, founding, and why it's notorious
-- introduction: 3-4 DETAILED paragraphs (minimum 900 characters) setting the scene for investigators. Cover the property's founding and early history, its dark legacy and how it became haunted, the atmosphere investigators will encounter, what to expect tonight, and the broader historical context (e.g. Civil War role, notable events, famous figures). Include specific dates, names, and documented events — this is the tour's opening narrative, so make it immersive and information-rich, not a brief teaser.
+- introduction: 3-4 DETAILED paragraphs (minimum 900 characters) setting the scene for investigators. For a landmark, ship or cold spot tour, cover the property's founding and early history, its dark legacy, the atmosphere investigators will encounter and the broader historical context. For an AREA or ROAD TRIP tour, introduce the ROUTE instead: name at least four of the locations in the stops array, one or two sentences each, grouped by neighborhood or shared theme, and never let the most famous location take over the opening. Include specific dates, names, and documented events — this is the tour's opening narrative, so make it immersive and information-rich, not a brief teaser.${introRules(category)}
 - conclusion: 3-4 DETAILED paragraphs (minimum 800 characters) wrapping up the investigation. Reflect on the specific stops and rooms explored, the spirits that reportedly remain, the historical significance of what was witnessed, how the location's past shapes its present haunting, and a respectful, atmospheric send-off. Reference specific stops, names, and events from the tour — this is the tour's closing narrative, so make it substantive and reflective, not a brief sign-off.
 - difficulty: "easy", "moderate", or "challenging"
 - estimated_duration: e.g. "2-3 hours"
