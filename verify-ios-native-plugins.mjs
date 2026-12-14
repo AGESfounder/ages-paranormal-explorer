@@ -231,7 +231,7 @@ for (const plugin of ['AgesSensorsPlugin', 'AgesDepthPlugin', 'AgesSaveToDeviceP
 
 // ── 8. Protected version guards (regression tripwires only — nothing here edits)
 const androidGradle = read('android/app/build.gradle');
-check('Android test build is versionCode 35', !!androidGradle && androidGradle.includes('versionCode 35'));
+check('Android test build is versionCode 36', !!androidGradle && androidGradle.includes('versionCode 36'));
 const appConfigurationList = objects.find((object) => /isa = XCConfigurationList;/.test(object.body) && appTarget?.body.includes(`buildConfigurationList = ${object.id} `));
 const appConfigurations = objects.filter((object) => /isa = XCBuildConfiguration;/.test(object.body) && appConfigurationList?.body.includes(object.id));
 check('App target has Debug and Release build configurations', appConfigurations.length === 2 && ['Debug', 'Release'].every((name) => appConfigurations.some((object) => object.body.includes(`name = ${name};`))));
@@ -240,7 +240,7 @@ for (const name of ['Debug', 'Release']) {
   check(`iOS ${name} is com.ages.explorer 1.0 (43)`, /CURRENT_PROJECT_VERSION = 43;/.test(settings) && /MARKETING_VERSION = 1\.0;/.test(settings) && /PRODUCT_BUNDLE_IDENTIFIER = com\.ages\.explorer;/.test(settings));
 }
 const codemagic = read('codemagic.yaml') ?? '';
-check('iOS has exactly two Build 43 stamps and Codemagic stamps/guards the same build', (pbxproj?.match(/CURRENT_PROJECT_VERSION = 43;/g) ?? []).length === 2 && (pbxproj?.match(/CURRENT_PROJECT_VERSION = [^;]+;/g) ?? []).length === 2 && codemagic.includes('agvtool new-version -all 43') && codemagic.includes('CURRENT_PROJECT_VERSION = 43;') && codemagic.includes('[ "$BUNDLE_VERSION" = "43" ]') && !/Build 37|CFBundleVersion 37|build number 37/.test(codemagic));
+check('iOS project defaults remain Build 43 and Codemagic stamps and guards Build 44', (pbxproj?.match(/CURRENT_PROJECT_VERSION = 43;/g) ?? []).length === 2 && (pbxproj?.match(/CURRENT_PROJECT_VERSION = [^;]+;/g) ?? []).length === 2 && codemagic.includes('agvtool new-version -all 44') && codemagic.includes('CURRENT_PROJECT_VERSION = 44;') && codemagic.includes('[ "$BUNDLE_VERSION" = "44" ]') && !/Build 37|CFBundleVersion 37|build number 37/.test(codemagic));
 
 // ── Report
 const width = Math.max(...results.map((r) => r.label.length));
