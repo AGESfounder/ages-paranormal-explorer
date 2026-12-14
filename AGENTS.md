@@ -57,3 +57,7 @@
 - An Android-only `Copy save diagnostics` action is available beside save errors. Reports are session-local and include build/platform, stage, MIME/size, trim request, and safe native diagnostics; never include recording bytes, paths, or account data.
 - Android `versionCode` 33 is prepared for the next physical-device test build. CatDoes cannot compile or test the Android Java/Gradle path for this target. Do not run native builds, Codemagic, or Play Store uploads. Report native code as written but unverified until the user builds it in Android Studio and tests a physical Android phone and tablet.
 - Preserve visible save errors and the original recording for retry when preparation or Journal save fails. Avoid claiming Media3 can process every device codec or long/unseekable source until physical-device testing confirms it.
+
+## iOS deployment target route
+- The user selected the build-it-anyway route for the existing Capacitor iOS Podfile correction. CatDoes cannot run CocoaPods, compile, or test this native iOS target here.
+- `ios/App/Podfile` sets generated CocoaPods targets to iOS 15.0 in `post_install`. Confirm persistence with a fresh `pod install` and an archive in Codemagic or Xcode outside CatDoes. Do not change Android, Capacitor versions, the app bundle ID, or marketing version for this correction.
