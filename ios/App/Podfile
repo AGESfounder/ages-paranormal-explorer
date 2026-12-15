@@ -25,10 +25,144 @@ target 'App' do
 end
 
 post_install do |installer|
+  expected_revenuecat_version = '5.51.1'
+  revenuecat_targets = installer.pod_targets.select do |pod_target|
+    pod_target.root_spec.name == 'RevenueCat'
+  end
+  resolved_revenuecat_versions = revenuecat_targets.map do |pod_target|
+    pod_target.root_spec.version.to_s
+  end.uniq
+
+  unless resolved_revenuecat_versions == [expected_revenuecat_version]
+    raise "RevenueCat StoreKit patch expected #{expected_revenuecat_version}; found #{resolved_revenuecat_versions.inspect}"
+  end
+
+  revenuecat_source_directory = File.join(__dir__, 'Pods', 'RevenueCat', 'Sources', 'Error Handling')
+  revenuecat_source_patches = {
+    'StoreKitError+Extensions.swift' => [
+      {
+        label: 'Product.PurchaseError.asPurchasesError',
+        before: [
+          '        case',
+          '                .invalidOfferIdentifier,',
+          '                .invalidOfferPrice,',
+          '                .invalidOfferSignature,',
+          '                .missingOfferParameters:',
+          '            return ErrorUtils.invalidPromotionalOfferError(error: self)',
+          '',
+          '        @unknown default:'
+        ].join("\n"),
+        after: [
+          '        case',
+          '                .invalidOfferIdentifier,',
+          '                .invalidOfferPrice,',
+          '                .invalidOfferSignature,',
+          '                .missingOfferParameters:',
+          '            return ErrorUtils.invalidPromotionalOfferError(error: self)',
+          '',
+          '        #if compiler(>=6.3.2)',
+          '        case .paymentMethodBindingConfigurationRequired:',
+          '            // paymentMethodBindingConfigurationRequired introduced in Xcode 26.5',
+          '            return ErrorUtils.storeProblemError(error: self)',
+          '        #endif',
+          '        @unknown default:'
+        ].join("\n")
+      },
+      {
+        label: 'Product.PurchaseError.trackingDescription',
+        before: [
+          '        case .missingOfferParameters:',
+          '            return "missing_offer_parameters"',
+          '        @unknown default:'
+        ].join("\n"),
+        after: [
+          '        case .missingOfferParameters:',
+          '            return "missing_offer_parameters"',
+          '        #if compiler(>=6.3.2)',
+          '        case .paymentMethodBindingConfigurationRequired:',
+          '            // paymentMethodBindingConfigurationRequired introduced in Xcode 26.5',
+          '            return "payment_method_binding_configuration_required"',
+          '        #endif',
+          '        @unknown default:'
+        ].join("\n")
+      }
+    ],
+    'SKError+Extensions.swift' => [
+      {
+        label: 'SKError.asPurchasesError',
+        before: [
+          '        case .cloudServiceNetworkConnectionFailed,',
+          '             .cloudServiceRevoked,',
+          '             .overlayTimeout,',
+          '             .overlayPresentedInBackgroundScene:',
+          '            return ErrorUtils.storeProblemError(error: self)',
+          '        case .clientInvalid,'
+        ].join("\n"),
+        after: [
+          '        case .cloudServiceNetworkConnectionFailed,',
+          '             .cloudServiceRevoked,',
+          '             .overlayTimeout,',
+          '             .overlayPresentedInBackgroundScene:',
+          '            return ErrorUtils.storeProblemError(error: self)',
+          '        #if compiler(>=6.3.2)',
+          '        // paymentMethodBindingConfigurationRequired introduced in Xcode 26.5',
+          '        case .paymentMethodBindingConfigurationRequired:',
+          '            return ErrorUtils.storeProblemError(error: self)',
+          '        #endif',
+          '        case .clientInvalid,'
+        ].join("\n")
+      },
+      {
+        label: 'SKError.Code.trackingDescription',
+        before: [
+          '        case .overlayPresentedInBackgroundScene:',
+          '            return "overlay_presented_in_background_scene"',
+          '        @unknown default:'
+        ].join("\n"),
+        after: [
+          '        case .overlayPresentedInBackgroundScene:',
+          '            return "overlay_presented_in_background_scene"',
+          '        #if compiler(>=6.3.2)',
+          '        // paymentMethodBindingConfigurationRequired introduced in Xcode 26.5',
+          '        case .paymentMethodBindingConfigurationRequired:',
+          '            return "payment_method_binding_configuration_required"',
+          '        #endif',
+          '        @unknown default:'
+        ].join("\n")
+      }
+    ]
+  }
+
+  pending_revenuecat_source_writes = {}
+  revenuecat_source_patches.each do |filename, patches|
+    path = File.join(revenuecat_source_directory, filename)
+    raise "Expected RevenueCat source file at #{path}" unless File.file?(path)
+
+    original = File.read(path)
+    updated = original.dup
+    patches.each do |patch|
+      before_count = updated.scan(Regexp.new(Regexp.escape(patch[:before]))).length
+      after_count = updated.scan(Regexp.new(Regexp.escape(patch[:after]))).length
+
+      if before_count == 1 && after_count == 0
+        updated = updated.sub(patch[:before], patch[:after])
+      elsif before_count == 0 && after_count == 1
+        next
+      else
+        raise "RevenueCat source guard failed for #{filename} (#{patch[:label]}): original=#{before_count}, patched=#{after_count}"
+      end
+    end
+    pending_revenuecat_source_writes[path] = [original, updated]
+  end
+
   installer.pods_project.targets.each do |target|
     target.build_configurations.each do |config|
       config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
     end
   end
   assertDeploymentTarget(installer)
+
+  pending_revenuecat_source_writes.each do |path, (original, updated)|
+    File.write(path, updated) unless original == updated
+  end
 end
