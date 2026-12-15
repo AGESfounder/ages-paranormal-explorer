@@ -37,9 +37,9 @@ post_install do |installer|
     raise "RevenueCat StoreKit patch expected #{expected_revenuecat_version}; found #{resolved_revenuecat_versions.inspect}"
   end
 
-  revenuecat_source_directory = File.join(__dir__, 'Pods', 'RevenueCat', 'Sources', 'Error Handling')
+  revenuecat_source_directory = File.join(__dir__, 'Pods', 'RevenueCat', 'Sources')
   revenuecat_source_patches = {
-    'StoreKitError+Extensions.swift' => [
+    'Error Handling/StoreKitError+Extensions.swift' => [
       {
         label: 'Product.PurchaseError.asPurchasesError',
         before: [
@@ -134,7 +134,7 @@ post_install do |installer|
         ].join("\n")
       }
     ],
-    'SKError+Extensions.swift' => [
+    'Error Handling/SKError+Extensions.swift' => [
       {
         label: 'SKError.asPurchasesError',
         before: [
@@ -175,6 +175,25 @@ post_install do |installer|
           '            return "payment_method_binding_configuration_required"',
           '        #endif',
           '        @unknown default:'
+        ].join("\n")
+      }
+    ],
+    'Purchasing/StoreKit2/SK2BeginRefundRequestHelper.swift' => [
+      {
+        label: 'RefundRequestError.ineligible',
+        before: [
+          '            case .failed:',
+          '                return Strings.purchase.failed_refund_request(details: details).description',
+          '            @unknown default:'
+        ].join("\n"),
+        after: [
+          '            case .failed:',
+          '                return Strings.purchase.failed_refund_request(details: details).description',
+          '            #if compiler(>=6.4)',
+          '            case .ineligible:',
+          '                return Strings.purchase.unknown_refund_request_error_type(details: details).description',
+          '            #endif',
+          '            @unknown default:'
         ].join("\n")
       }
     ]
