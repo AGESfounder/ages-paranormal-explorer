@@ -112,6 +112,26 @@ post_install do |installer|
           '        @unknown default:',
           '            return "unknown_store_kit_error"'
         ].join("\n")
+      },
+      {
+        label: 'StoreKitError.asPurchasesError',
+        before: [
+          '            return ErrorUtils.storeProblemError(error: self)',
+          '',
+          '        @unknown default:',
+          '            return ErrorUtils.unknownError(error: self)'
+        ].join("\n"),
+        after: [
+          '            return ErrorUtils.storeProblemError(error: self)',
+          '',
+          '        #if compiler(>=6.4)',
+          '        case .invalidPresentationContext:',
+          '            return ErrorUtils.storeProblemError(error: self)',
+          '        #endif',
+          '',
+          '        @unknown default:',
+          '            return ErrorUtils.unknownError(error: self)'
+        ].join("\n")
       }
     ],
     'SKError+Extensions.swift' => [
