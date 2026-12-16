@@ -25,7 +25,10 @@ target 'App' do
 end
 
 post_install do |installer|
-  expected_revenuecat_version = '5.51.1'
+  # All eight source guards below were checked against RevenueCat 5.78.0.
+  # Four paymentMethodBindingConfigurationRequired patches are already upstream;
+  # their exact after guards retain idempotency without bypassing validation.
+  expected_revenuecat_version = '5.78.0'
   revenuecat_targets = installer.pod_targets.select do |pod_target|
     pod_target.root_spec.name == 'RevenueCat'
   end

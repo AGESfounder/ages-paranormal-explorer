@@ -5,7 +5,7 @@
 // interstitial ad when a free user opens the Paranormal tab. Paid tiers
 // (Explorer / Investigator / Trailblazer) never see ads.
 //
-// Native (Capacitor iOS/Android): @capacitor-community/admob@7 with UMP consent,
+// Native (Capacitor iOS/Android): @capacitor-community/admob@8.2.1 with UMP consent,
 // iOS ATT, production ad-unit IDs, and rewarded SSV user correlation.
 // Web preview: short simulated delays so the existing UX can be tested end-to-end.
 //

@@ -64,8 +64,8 @@ workflows:
       ios_signing:
         distribution_type: app_store
         bundle_identifier: com.ages.explorer
-      node: 20
-      xcode: latest
+      node: 22
+      xcode: 27.2
       cocoapods: default
       groups:
         - AGES Explorer Production
@@ -200,8 +200,8 @@ workflows:
       ios_signing:
         distribution_type: ad_hoc
         bundle_identifier: com.ages.explorer
-      node: 20
-      xcode: latest
+      node: 22
+      xcode: 27.2
       cocoapods: default
       groups:
         - AGES Explorer Production
