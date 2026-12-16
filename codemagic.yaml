@@ -124,7 +124,7 @@ workflows:
           # Hard-stamp 44 deterministically (no App Store Connect lookup) so the
           # archived IPA always embeds CFBundleVersion 44 regardless of what the
           # checked-out project file contains. `agvtool new-version` only writes
-          # CURRENT_PROJECT_VERSION, so marketing version 1.0 is untouched.
+          # CURRENT_PROJECT_VERSION, so marketing version 1.1 is untouched.
           # For the next release, bump this value by one.
           set -eu
           cd "$CM_BUILD_DIR/ios/App"
@@ -149,7 +149,7 @@ workflows:
           # the app Info.plist with PlistBuddy (both /usr/bin/unzip and
           # /usr/libexec/PlistBuddy ship with macOS on the build machine). The
           # archived values must be exactly bundle id com.ages.explorer,
-          # marketing version 1.0, build number 44, or App Store Connect would
+          # marketing version 1.1, build number 44, or App Store Connect would
           # reject the upload again — so fail here, before Publishing runs.
           set -eu
           IPA_DIR="$CM_BUILD_DIR/build/ios/ipa"
@@ -174,9 +174,9 @@ workflows:
           echo "Embedded CFBundleShortVersionString: $SHORT_VERSION"
           echo "Embedded CFBundleVersion: $BUNDLE_VERSION"
           [ "$BUNDLE_ID" = "com.ages.explorer" ] || { echo "Expected CFBundleIdentifier com.ages.explorer but the IPA embeds '$BUNDLE_ID'. Failing before Publishing."; exit 1; }
-          [ "$SHORT_VERSION" = "1.0" ] || { echo "Expected CFBundleShortVersionString 1.0 but the IPA embeds '$SHORT_VERSION'. Failing before Publishing."; exit 1; }
+          [ "$SHORT_VERSION" = "1.1" ] || { echo "Expected CFBundleShortVersionString 1.1 but the IPA embeds '$SHORT_VERSION'. Failing before Publishing."; exit 1; }
           [ "$BUNDLE_VERSION" = "44" ] || { echo "Expected CFBundleVersion 44 but the IPA embeds '$BUNDLE_VERSION'. Failing before Publishing."; exit 1; }
-          echo "IPA metadata verified: com.ages.explorer 1.0 (44)."
+          echo "IPA metadata verified: com.ages.explorer 1.1 (44)."
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
@@ -301,7 +301,7 @@ workflows:
           SHORT_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_PLIST")"
           BUNDLE_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_PLIST")"
           [ "$BUNDLE_ID" = "com.ages.explorer" ] || { echo "Unexpected IPA bundle identifier."; exit 1; }
-          [ "$SHORT_VERSION" = "1.0" ] || { echo "Unexpected IPA marketing version."; exit 1; }
+          [ "$SHORT_VERSION" = "1.1" ] || { echo "Unexpected IPA marketing version."; exit 1; }
           [ "$BUNDLE_VERSION" = "43" ] || { echo "Expected the unchanged build number 43."; exit 1; }
           /usr/bin/codesign --verify --deep --strict "$APP_DIR"
           test -f "$APP_DIR/embedded.mobileprovision" || { echo "The IPA has no embedded provisioning profile."; exit 1; }
@@ -329,7 +329,7 @@ workflows:
               exit 1
             }
           done
-          echo "Ad Hoc IPA verified: com.ages.explorer 1.0 (43); both required devices are present."
+          echo "Ad Hoc IPA verified: com.ages.explorer 1.1 (43); both required devices are present."
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log

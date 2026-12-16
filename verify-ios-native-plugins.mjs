@@ -237,7 +237,7 @@ const appConfigurations = objects.filter((object) => /isa = XCBuildConfiguration
 check('App target has Debug and Release build configurations', appConfigurations.length === 2 && ['Debug', 'Release'].every((name) => appConfigurations.some((object) => object.body.includes(`name = ${name};`))));
 for (const name of ['Debug', 'Release']) {
   const settings = appConfigurations.find((object) => object.body.includes(`name = ${name};`))?.body ?? '';
-  check(`iOS ${name} is com.ages.explorer 1.0 (43)`, /CURRENT_PROJECT_VERSION = 43;/.test(settings) && /MARKETING_VERSION = 1\.0;/.test(settings) && /PRODUCT_BUNDLE_IDENTIFIER = com\.ages\.explorer;/.test(settings));
+  check(`iOS ${name} is com.ages.explorer 1.1 (43)`, /CURRENT_PROJECT_VERSION = 43;/.test(settings) && /MARKETING_VERSION = 1\.1;/.test(settings) && /PRODUCT_BUNDLE_IDENTIFIER = com\.ages\.explorer;/.test(settings));
 }
 const codemagic = read('codemagic.yaml') ?? '';
 check('iOS project defaults remain Build 43 and Codemagic stamps and guards Build 44', (pbxproj?.match(/CURRENT_PROJECT_VERSION = 43;/g) ?? []).length === 2 && (pbxproj?.match(/CURRENT_PROJECT_VERSION = [^;]+;/g) ?? []).length === 2 && codemagic.includes('agvtool new-version -all 44') && codemagic.includes('CURRENT_PROJECT_VERSION = 44;') && codemagic.includes('[ "$BUNDLE_VERSION" = "44" ]') && !/Build 37|CFBundleVersion 37|build number 37/.test(codemagic));
