@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react';
 import { truncateText, getCachedCondensation, cacheCondensation, condenseTextsBatch } from '@/lib/narrationLength';
 import { checkManifestationGate } from '@/hooks/useEnergyGate';
+import { base44 } from '@/api/base44Client';
+import { withAppleLedger } from '@/lib/appleLedger';
+import { canGenerate } from '@/lib/access';
 
 /**
  * Batch-condense multiple texts via LLM into cohesive, self-contained summaries.
@@ -52,8 +55,28 @@ export function useCondensedTexts(textMap, mode) {
 
     let cancelled = false;
     (async () => {
+      // Only a tier that may run AI gets a condensed rewrite. For everyone else
+      // the full write-up is shown: a sentence cut is not a summary, and asking
+      // the server to generate one on a plan that cannot raises an upgrade
+      // prompt the reader never asked for, once per text batch.
+      let mayGenerate = false;
+      try {
+        mayGenerate = canGenerate(await withAppleLedger(await base44.auth.me()));
+      } catch {
+        mayGenerate = false;
+      }
+      if (!mayGenerate) {
+        if (cancelled) return;
+        setResults(Object.fromEntries(Object.entries(map).map(([k, v]) => [k, v || ''])));
+        return;
+      }
       const gate = await checkManifestationGate();
-      if (!gate.allowed) return; // Keep truncated fallback for free / out-of-energy
+      if (!gate.allowed) {
+        // Paid tier out of energy: show the full write-up rather than a fragment.
+        if (cancelled) return;
+        setResults(Object.fromEntries(Object.entries(map).map(([k, v]) => [k, v || ''])));
+        return;
+      }
 
       try {
         const condensed = await condenseTextsBatch(uncached, mode);
