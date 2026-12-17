@@ -17,6 +17,7 @@ import { getOfflineAudio } from '@/lib/offlineAudio';
 import BePatient from '@/components/BePatient';
 import AdGate from '@/components/AdGate';
 import { useEnergyGate, checkManifestationGate } from '@/hooks/useEnergyGate';
+import { canGenerate } from '@/lib/access';
 import UpgradePrompt from '@/components/UpgradePrompt';
 import EnergyCostBadge from '@/components/EnergyCostBadge';
 import { getNarrationLength, truncateText } from '@/lib/narrationLength';
@@ -131,6 +132,9 @@ export default function StopDetail() {
   // notable people are generated here per-stop (small, reliable calls) and
   // persisted. Stops that already have rich content only get people filled in.
   const ensureRichContent = async (currentStop, tourContext = {}) => {
+    // Only a tier allowed to run AI fills a stop in. Everyone else reads the
+    // stop as it stands, with no request made on their behalf.
+    if (user && !canGenerate(user)) return;
     const gate = await checkManifestationGate();
     if (!gate.allowed) {
       setEnrichStatus({
@@ -146,11 +150,8 @@ export default function StopDetail() {
                 : 'Detailed stop generation requires a paid plan.'
         ),
       });
-      // Observer/manual path: opening a stop is an explicit user action — surface the gate.
-      if (gate.reason === 'plan' || gate.reason === 'energy') {
-        setGateReason(gate.reason);
-        setShowUpgrade(true);
-      }
+      // Opening a stop is not a request to generate: report the state, never a
+      // modal. The status block carries the route to the upgrade prompt.
       return;
     }
     const needsFull = isThinContent(currentStop.historical_info) || isThinContent(currentStop.paranormal_info);

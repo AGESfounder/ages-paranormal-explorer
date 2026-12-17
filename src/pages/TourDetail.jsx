@@ -49,6 +49,7 @@ import { parkingDisplay } from '@/lib/parkingLabel';
 import tourRouteGeometry from '@/lib/tourRouteGeometry';
 import readTourSnapshot from '@/lib/readTourSnapshot';
 import upgradeTourContent, { needsFullContent } from '@/lib/upgradeTourContent';
+import { canGenerate } from '@/lib/access';
 import TourBuildPrompt from '@/components/TourBuildPrompt';
 import RepairTourAction from '@/components/RepairTourAction';
 import RebuildTourAction from '@/components/RebuildTourAction';
@@ -246,6 +247,9 @@ export default function TourDetail() {
   // decides whether it may run at all.
   useEffect(() => {
     if (loading || !tour || !stops.length) return;
+    // Only a tier allowed to run AI fills stop write-ups. Every other tier reads
+    // the tour as it stands: no request is made and no upsell is raised on open.
+    if (!canGenerate(user)) return;
     if (contentFillRef.current === tour.id) return;
     contentFillRef.current = tour.id;
     if (tour.verified === true || !stops.some(needsFullContent)) return;
@@ -256,7 +260,7 @@ export default function TourDetail() {
       })
       .catch(e => console.error('Content fill skipped:', e))
       .finally(() => setContentFill(null));
-  }, [loading, tour, stops]);
+  }, [loading, tour, stops, user]);
 
   useEffect(() => {
     if (loading || loadError || tour) return;
