@@ -181,6 +181,16 @@ async function revokeAccess(base44, body, now) {
     }
   }
 
+  // The energy that came with the grant goes with it: the plan-bound pools fall
+  // back to whatever the remaining plan includes, while any Aura energy the user
+  // bought or earned stays untouched. A failure here is not fatal — the same
+  // clamp runs on the user's next energy load, before anything can spend it.
+  if (target) {
+    await resolveTrustedEntitlement(base44, target, now)
+      .then((entitlement) => loadEnergyAccount(base44, target, entitlement))
+      .catch((error) => console.error('Energy clamp after revoke failed; it will run on the next load:', error));
+  }
+
   console.log('Admin grant revoked:', grantId, 'for', userId, '— now', remainingPlanId);
   return Response.json({ ok: true, plan_id: remainingPlanId });
 }

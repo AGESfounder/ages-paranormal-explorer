@@ -36,6 +36,11 @@ export const MIRROR_FIELDS = {
 
 export const ENERGY_POOLS = Object.keys(MIRROR_FIELDS);
 
+// Pools whose maximum is the active plan's own included monthly allowance. Every
+// other pool (the Aura ones) was bought or earned through ads, so it keeps its
+// full value for as long as it lasts and is never clamped.
+export const PLAN_BOUND_POOLS = ['narration', 'manifestation', 'google_narration', 'google_manifestation'];
+
 // Keep the idempotency marker list bounded; it only guards a short window of
 // retries, and a spend id is generated fresh per request by the caller.
 const MAX_SPEND_REQUESTS = 200;
@@ -180,6 +185,52 @@ export async function mirrorToRecord(base44, userId, account) {
 }
 
 /**
+ * Bring an account back inside the active plan's allowance and return it as it
+ * now stands. Only ever LOWERS, and each pool with its own guarded `$gt` update,
+ * so a concurrent grant or spend is never clobbered. Admins hold full access and
+ * are left alone. A paid downgrade needs no grace period of its own: the plan
+ * only falls back once the paid period actually ends, which is the same moment
+ * this runs for real.
+ */
+export async function clampAccount(base44, account, entitlement) {
+  if (!account || entitlement?.isAdmin) return account;
+  const fields = clampFields(account, entitlement?.ceilings);
+  if (!fields) return account;
+
+  for (const [pool, value] of Object.entries(fields)) {
+    await base44.asServiceRole.entities.EnergyAccount.updateMany(
+      { id: account.id, [pool]: { $gt: value } },
+      { $set: { [pool]: value } },
+    );
+  }
+
+  const fresh = await readAccount(base44, account.user_id);
+  if (!fresh) return account;
+  await mirrorToRecord(base44, account.user_id, fresh);
+  console.log('Energy clamped to the active plan:', account.user_id, JSON.stringify(fields));
+  return fresh;
+}
+
+/**
+ * The plan-bound pools this account holds ABOVE its current entitlement, with the
+ * value each must come down to. Pure.
+ *
+ * This is the rule that a revoked or expired grant takes its energy with it: the
+ * monthly allowance belongs to the tier, so when the tier falls back the pools
+ * fall back to what the remaining plan includes (nothing at all for Observer).
+ * Aura pools are deliberately absent — what a user paid for keeps its full value.
+ */
+export function clampFields(account, ceilings) {
+  if (!account) return null;
+  const fields = {};
+  for (const pool of PLAN_BOUND_POOLS) {
+    const ceiling = toCount(ceilings?.[pool]);
+    if (toCount(account[pool]) > ceiling) fields[pool] = ceiling;
+  }
+  return Object.keys(fields).length ? fields : null;
+}
+
+/**
  * Load (or create) the account for a user, absorbing any fresh provider grants
  * from the record mirror and re-mirroring the result back onto the record.
  */
@@ -219,6 +270,11 @@ export async function loadEnergyAccount(base44, user, entitlement) {
       });
     }
   }
+
+  // A grant that was revoked or has expired takes its energy with it. This runs on
+  // every load rather than only when the ledger marker moves, because a grant that
+  // expires silently writes nothing at all — its row simply stops counting.
+  account = await clampAccount(base44, account, entitlement);
 
   await mirrorToRecord(base44, user.id, account);
   return account;

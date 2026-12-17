@@ -1,6 +1,7 @@
 import { resolveTrustedEntitlement, canGenerateForPlan } from './entitlement.js';
 import { normalizeAiRequest, aiError } from './aiPolicy.js';
 import { executePaidAi } from './aiOperations.js';
+import { readAccount, clampAccount } from './energy.js';
 
 export async function aiPayloadHash(value) {
   const bytes = new TextEncoder().encode(JSON.stringify(value));
@@ -12,6 +13,9 @@ export async function runProtectedAi(base44, user, body) {
   const entitlement = await resolveTrustedEntitlement(base44, user);
   if (entitlement.ledgerUnavailable) throw aiError('entitlement_unavailable', 503);
   if (!entitlement.isPaid || (request.kind === 'generation' && !canGenerateForPlan(entitlement.planId, entitlement.isAdmin))) throw aiError('plan', 403);
+  // A revoked or expired grant takes its monthly energy with it before any AI
+  // spend is planned, so leftover tier energy can never be spent on narration.
+  await clampAccount(base44, await readAccount(base44, user.id), entitlement);
   return executePaidAi(base44, user, entitlement, request, body.request_id, await aiPayloadHash(request));
 }
 // Coordinate repair has a fixed server-built prompt, never a caller-built prompt.
