@@ -186,7 +186,7 @@ workflows:
         # TestFlight test distribution only, once a build is separately approved.
         # Answer export-compliance questions in App Store Connect before submission;
         # missing answers previously caused TestFlight beta review HTTP 422 errors.
-        submit_to_testflight: true
+        submit_to_testflight: false
         submit_to_app_store: false
 
   ios-capacitor-adhoc-test:

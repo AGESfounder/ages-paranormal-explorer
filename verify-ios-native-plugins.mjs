@@ -247,6 +247,9 @@ const productionCommands = productionIos.split('\n').map((line) => line.trim());
 const profileSelectionIndex = productionCommands.indexOf(internalOnlyProfilesCommand);
 const ipaBuildIndex = productionCommands.findIndex((line) => line.startsWith('xcode-project build-ipa '));
 check('Production iOS selects profiles with the exact internal-only export option before IPA export', profileSelectionIndex >= 0 && ipaBuildIndex > profileSelectionIndex && productionCommands.filter((line) => line.startsWith('xcode-project use-profiles')).length === 1);
+const productionPublishing = productionIos.split('\n    publishing:')[1]?.split(/\n    \S/)[0] ?? '';
+check('Production iOS disables Codemagic TestFlight beta-review submission', (productionPublishing.match(/^        submit_to_testflight:.*$/gm) ?? []).join('\n') === '        submit_to_testflight: false');
+check('Production iOS disables App Store submission', (productionPublishing.match(/^        submit_to_app_store:.*$/gm) ?? []).join('\n') === '        submit_to_app_store: false');
 
 // ── Report
 const width = Math.max(...results.map((r) => r.label.length));
