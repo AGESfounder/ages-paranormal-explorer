@@ -810,7 +810,7 @@ Return JSON with a "people" array, each item { name, story }. Output ONLY valid 
             {stop.travel_method === 'driving' && <span className="flex items-center gap-1 text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded"><Car className="w-3 h-3" /> Driving Stop</span>}
           </div>
           <div className="mt-3">
-            <NarrationToggle mode={narrationMode} setMode={setNarrationMode} canEnhance={canEnhance} />
+            <NarrationToggle mode={narrationMode} setMode={setNarrationMode} canEnhance={canEnhance} onUpgradeRequest={() => { setGateReason('plan'); setShowUpgrade(true); }} />
           </div>
           {(stop.hours_of_operation || stop.entry_fee) && (
             <div className="mt-2">

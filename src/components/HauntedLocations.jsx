@@ -150,7 +150,7 @@ export default function HauntedLocations() {
   const [createAccessType, setCreateAccessType] = useState('exterior_interior');
   const navigate = useNavigate();
   const { narrate: rawNarrate, stop, isSpeaking, isGenerating } = useGhostVoice();
-  const { gateManifestation, gateNarration, showUpgrade, setShowUpgrade, gateReason, user } = useEnergyGate();
+  const { gateManifestation, gateNarration, showUpgrade, setShowUpgrade, gateReason, setGateReason, user } = useEnergyGate();
   const { mode: narrationMode, setMode: setNarrationMode } = useNarrationMode(user);
   const canEnhance = canUseEnhanced(user);
   const { requestAccess: requestNarrationAccess, adGateElement: narrationAdGateEl } = useObserverNarrationGate(user);
@@ -604,7 +604,7 @@ export default function HauntedLocations() {
               {results.length} exploration{results.length === 1 ? '' : 's'} — {originLabel}
             </p>
             <div className="mb-2">
-              <NarrationToggle mode={narrationMode} setMode={setNarrationMode} canEnhance={canEnhance} className="!justify-center" label="Narration" />
+              <NarrationToggle mode={narrationMode} setMode={setNarrationMode} canEnhance={canEnhance} className="!justify-center" label="Narration" onUpgradeRequest={() => { setGateReason('plan'); setShowUpgrade(true); }} />
             </div>
             <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
               {results.map((loc, i) => {

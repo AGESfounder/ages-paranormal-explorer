@@ -763,7 +763,7 @@ export default function TourDetail() {
                 Content v{tour.content_version || 0}
               </span>
             )}
-            <NarrationToggle className="ml-auto" mode={narrationMode} setMode={setNarrationMode} canEnhance={canEnhance} />
+            <NarrationToggle className="ml-auto" mode={narrationMode} setMode={setNarrationMode} canEnhance={canEnhance} onUpgradeRequest={() => { setGateReason('plan'); setShowUpgrade(true); }} />
           </div>
           <div className="flex items-center gap-3 flex-wrap">
             <span className="flex items-center gap-1 text-xs text-muted-foreground">
