@@ -888,7 +888,7 @@ export default function TourDetail() {
             </div>
           ) : (
             <>
-            {tourStops.length === 0 && <TourBuildPrompt canBuild={user?.role === 'admin' || isPaid} onBuild={() => generateStops(tour)} />}
+            {tourStops.length === 0 && <TourBuildPrompt canBuild={user?.role === 'admin' || canGenerate(user)} onBuild={() => generateStops(tour)} />}
             {parkingStop && (
               <div
                 onClick={() => navigate(`/stop/${parkingStop.id}`)}
