@@ -9,6 +9,7 @@
 //   deleted downloaded narration on device; files in app storage persist.
 
 import { paidSpeech } from '@/lib/paidAi';
+import { stripUrlsForNarration } from '@/lib/urlText';
 import { condenseTextsBatch, cacheCondensation, truncateText } from '@/lib/narrationLength';
 import { isNativeApp } from '@/lib/deviceCapabilities';
 
@@ -260,9 +261,10 @@ export async function generateTourAudio(tour, stops, onProgress, narrationLength
       generatedChars += item.text.length;
       generatedSegments++;
 
-      // Generate TTS
+      // Generate TTS. Downloaded audio goes through the same narration cleanup
+      // as live playback, so a source citation in the text is never read aloud.
       const result = await paidSpeech({
-        text: item.text,
+        text: stripUrlsForNarration(item.text),
         voice: 'storm',
       });
 

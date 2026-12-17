@@ -17,6 +17,7 @@ import EnergyCostBadge from '@/components/EnergyCostBadge';
 import { useNarrationMode } from '@/hooks/useNarrationMode';
 import { useObserverNarrationGate } from '@/hooks/useObserverNarrationGate';
 import { canUseEnhanced } from '@/lib/narrationMode';
+import { stripUrlsForNarration } from '@/lib/urlText';
 import { useLocationTrackingGate } from '@/hooks/useLocationTrackingGate';
 
 function haversineDistance(lat1, lon1, lat2, lon2) {
@@ -158,14 +159,17 @@ export default function HauntedLocations() {
   // Gated narration wrapper — Device mode is free client-side TTS (Observer
   // watches a rewarded ad first); Enhanced mode checks energy before speaking.
   const narrate = async (text, opts = {}) => {
+    // Same narration cleanup as the tour pages: a location overview is built
+    // from stop history/paranormal text, which can carry source citations.
+    const cleanText = stripUrlsForNarration(text);
     if (narrationMode === 'device') {
       if (!(await requestNarrationAccess())) return;
-      rawNarrate(text, { ...opts, useDeviceVoice: true });
+      rawNarrate(cleanText, { ...opts, useDeviceVoice: true });
       return;
     }
-    if (isSpeaking || isGenerating) { rawNarrate(text, opts); return; }
-    if (!gateNarration(text)) return;
-    rawNarrate(text, opts);
+    if (isSpeaking || isGenerating) { rawNarrate(cleanText, opts); return; }
+    if (!gateNarration(cleanText)) return;
+    rawNarrate(cleanText, opts);
   };
 
   useEffect(() => {
