@@ -10,6 +10,7 @@
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
 		504EC3081FED79650016851F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3071FED79650016851F /* AppDelegate.swift */; };
+		E4D1A7B30F5C4E6A9B2D7C16 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4D1A7B30F5C4E6A9B2D7C17 /* SceneDelegate.swift */; };
 		E4D1A7B30F5C4E6A9B2D7C10 /* AgesDepthPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4D1A7B30F5C4E6A9B2D7C11 /* AgesDepthPlugin.swift */; };
 		E4D1A7B30F5C4E6A9B2D7C12 /* AgesSensorsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4D1A7B30F5C4E6A9B2D7C13 /* AgesSensorsPlugin.swift */; };
 		E4D1A7B30F5C4E6A9B2D7C14 /* AgesSaveToDevicePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4D1A7B30F5C4E6A9B2D7C15 /* AgesSaveToDevicePlugin.swift */; };
@@ -25,6 +26,7 @@
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		504EC3071FED79650016851F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		E4D1A7B30F5C4E6A9B2D7C17 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		E4D1A7B30F5C4E6A9B2D7C11 /* AgesDepthPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgesDepthPlugin.swift; sourceTree = "<group>"; };
 		E4D1A7B30F5C4E6A9B2D7C13 /* AgesSensorsPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgesSensorsPlugin.swift; sourceTree = "<group>"; };
 		E4D1A7B30F5C4E6A9B2D7C15 /* AgesSaveToDevicePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgesSaveToDevicePlugin.swift; sourceTree = "<group>"; };
@@ -81,6 +83,7 @@
 			children = (
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
+				E4D1A7B30F5C4E6A9B2D7C17 /* SceneDelegate.swift */,
 				E4D1A7B30F5C4E6A9B2D7C11 /* AgesDepthPlugin.swift */,
 				E4D1A7B30F5C4E6A9B2D7C13 /* AgesSensorsPlugin.swift */,
 				E4D1A7B30F5C4E6A9B2D7C15 /* AgesSaveToDevicePlugin.swift */,
@@ -219,6 +222,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
+				E4D1A7B30F5C4E6A9B2D7C16 /* SceneDelegate.swift in Sources */,
 				E4D1A7B30F5C4E6A9B2D7C10 /* AgesDepthPlugin.swift in Sources */,
 				E4D1A7B30F5C4E6A9B2D7C12 /* AgesSensorsPlugin.swift in Sources */,
 				E4D1A7B30F5C4E6A9B2D7C14 /* AgesSaveToDevicePlugin.swift in Sources */,
