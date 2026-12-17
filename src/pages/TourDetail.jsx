@@ -939,7 +939,6 @@ export default function TourDetail() {
                             isGenerating={isGenerating}
                             narrationLength={narrationLength}
                             displayNumber={isFiltered ? i + 1 : stop.stop_number}
-                            tourVerified={tour?.verified === true}
                           />
                         )}
                       </Draggable>
