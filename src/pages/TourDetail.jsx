@@ -110,7 +110,7 @@ export default function TourDetail() {
     toast({ title: 'Offline tour removed', description: 'Saved data cleared from this device.' });
   };
   const { isSpeaking, isGenerating, narrate: rawNarrate } = useGhostVoice();
-  const { gateNarration, showUpgrade, setShowUpgrade, gateReason, user, isPaid } = useEnergyGate();
+  const { gateNarration, showUpgrade, setShowUpgrade, gateReason, setGateReason, user, isPaid } = useEnergyGate();
   const { mode: narrationMode, setMode: setNarrationMode } = useNarrationMode(user);
   const canEnhance = canUseEnhanced(user);
   const { requestAccess: requestNarrationAccess, adGateElement: narrationAdGateEl } = useObserverNarrationGate(user);
@@ -151,7 +151,17 @@ export default function TourDetail() {
   };
 
   const [narrationLength, setNarrationLengthState] = useState(getNarrationLength());
+  // Glimpse/Uncover are AI-condensed rewrites, so only a generation-eligible
+  // tier gets them. Everyone else reads the complete Relive story, and asking
+  // for a shorter one raises the upgrade prompt instead of silently pretending.
+  const canCondense = canGenerate(user);
+  const effectiveNarrationLength = canCondense ? narrationLength : 'manifestation';
   const handleNarrationLengthChange = (value) => {
+    if (value !== 'manifestation' && !canCondense) {
+      setGateReason('plan');
+      setShowUpgrade(true);
+      return;
+    }
     setNarrationLengthState(value);
     saveNarrationLength(value);
   };
@@ -168,10 +178,10 @@ export default function TourDetail() {
     description: tour?.description,
     introduction: tour?.introduction,
     conclusion: tour?.conclusion,
-  }, narrationLength);
-  const displayDescription = condensed.description || truncateText(tour?.description, narrationLength);
-  const displayIntroduction = condensed.introduction || truncateText(tour?.introduction, narrationLength);
-  const displayConclusion = condensed.conclusion || truncateText(tour?.conclusion, narrationLength);
+  }, effectiveNarrationLength);
+  const displayDescription = condensed.description || truncateText(tour?.description, effectiveNarrationLength);
+  const displayIntroduction = condensed.introduction || truncateText(tour?.introduction, effectiveNarrationLength);
+  const displayConclusion = condensed.conclusion || truncateText(tour?.conclusion, effectiveNarrationLength);
 
   const totalDistance = useMemo(() => {
     const allTourStops = stops.filter(s => s.stop_type !== 'parking' && s.stop_type !== 'shuttle');
@@ -760,7 +770,7 @@ export default function TourDetail() {
               {tour.tour_type === 'walking' ? <Footprints className="w-3.5 h-3.5" /> : tour.tour_type === 'mixed' ? <><Footprints className="w-3.5 h-3.5" /><Car className="w-3 h-3" /></> : <Car className="w-3.5 h-3.5" />}
               {tour.tour_type === 'mixed' ? 'Walking + Driving' : tour.tour_type}
             </span>
-            <span className="flex items-center gap-1 text-xs text-muted-foreground"><Clock className="w-3.5 h-3.5" /> {computeAdjustedDuration(tour.estimated_duration, narrationLength, parkingStop ? 5 : 0, durationScale)}</span>
+            <span className="flex items-center gap-1 text-xs text-muted-foreground"><Clock className="w-3.5 h-3.5" /> {computeAdjustedDuration(tour.estimated_duration, effectiveNarrationLength, parkingStop ? 5 : 0, durationScale)}</span>
             {totalDistance > 0 && (
               <span className="flex items-center gap-1 text-xs text-muted-foreground"><Route className="w-3.5 h-3.5" /> {formatDistance(totalDistance)}</span>
             )}
@@ -772,7 +782,7 @@ export default function TourDetail() {
             </button>
           </div>
           {tour.best_time && <p className="text-xs text-primary flex items-center gap-1"><Zap className="w-3 h-3" /> Best time: {tour.best_time}</p>}
-          <NarrationLengthSelector value={narrationLength} onChange={handleNarrationLengthChange} estimatedDuration={tour.estimated_duration} />
+          <NarrationLengthSelector value={effectiveNarrationLength} onChange={handleNarrationLengthChange} estimatedDuration={tour.estimated_duration} />
           {hasDrivingStops && <TravelModeSelector value={travelMode} onChange={setTravelMode} />}
         </div>
 
@@ -937,7 +947,7 @@ export default function TourDetail() {
                             onNarrate={narrate}
                             isSpeaking={isSpeaking}
                             isGenerating={isGenerating}
-                            narrationLength={narrationLength}
+                            narrationLength={effectiveNarrationLength}
                             displayNumber={isFiltered ? i + 1 : stop.stop_number}
                           />
                         )}
