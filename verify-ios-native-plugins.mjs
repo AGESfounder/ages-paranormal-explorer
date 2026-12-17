@@ -240,7 +240,13 @@ for (const name of ['Debug', 'Release']) {
   check(`iOS ${name} is com.ages.explorer 1.1 (43)`, /CURRENT_PROJECT_VERSION = 43;/.test(settings) && /MARKETING_VERSION = 1\.1;/.test(settings) && /PRODUCT_BUNDLE_IDENTIFIER = com\.ages\.explorer;/.test(settings));
 }
 const codemagic = read('codemagic.yaml') ?? '';
-check('iOS project defaults remain Build 43 and Codemagic stamps and guards Build 46', (pbxproj?.match(/CURRENT_PROJECT_VERSION = 43;/g) ?? []).length === 2 && (pbxproj?.match(/CURRENT_PROJECT_VERSION = [^;]+;/g) ?? []).length === 2 && codemagic.includes('agvtool new-version -all 46') && codemagic.includes('CURRENT_PROJECT_VERSION = 46;') && codemagic.includes('[ "$BUNDLE_VERSION" = "46" ]') && !/Build 37|CFBundleVersion 37|build number 37/.test(codemagic));
+const productionIos = codemagic.split('\n  ios-capacitor-build:')[1]?.split(/\n  [\w-]+:/)[0] ?? '';
+check('iOS project defaults remain Build 43 and production Codemagic stamps and guards Build 47', (pbxproj?.match(/CURRENT_PROJECT_VERSION = 43;/g) ?? []).length === 2 && (pbxproj?.match(/CURRENT_PROJECT_VERSION = [^;]+;/g) ?? []).length === 2 && productionIos.includes('agvtool new-version -all 47') && productionIos.includes('CURRENT_PROJECT_VERSION = 47;') && productionIos.includes('[ "$BUNDLE_VERSION" = "47" ]') && !/Build 37|CFBundleVersion 37|build number 37/.test(codemagic));
+const internalOnlyProfilesCommand = `xcode-project use-profiles --custom-export-options='{"testFlightInternalTestingOnly": true}'`;
+const productionCommands = productionIos.split('\n').map((line) => line.trim());
+const profileSelectionIndex = productionCommands.indexOf(internalOnlyProfilesCommand);
+const ipaBuildIndex = productionCommands.findIndex((line) => line.startsWith('xcode-project build-ipa '));
+check('Production iOS selects profiles with the exact internal-only export option before IPA export', profileSelectionIndex >= 0 && ipaBuildIndex > profileSelectionIndex && productionCommands.filter((line) => line.startsWith('xcode-project use-profiles')).length === 1);
 
 // ── Report
 const width = Math.max(...results.map((r) => r.label.length));
