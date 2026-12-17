@@ -240,7 +240,7 @@ for (const name of ['Debug', 'Release']) {
   check(`iOS ${name} is com.ages.explorer 1.1 (43)`, /CURRENT_PROJECT_VERSION = 43;/.test(settings) && /MARKETING_VERSION = 1\.1;/.test(settings) && /PRODUCT_BUNDLE_IDENTIFIER = com\.ages\.explorer;/.test(settings));
 }
 const codemagic = read('codemagic.yaml') ?? '';
-check('iOS project defaults remain Build 43 and Codemagic stamps and guards Build 45', (pbxproj?.match(/CURRENT_PROJECT_VERSION = 43;/g) ?? []).length === 2 && (pbxproj?.match(/CURRENT_PROJECT_VERSION = [^;]+;/g) ?? []).length === 2 && codemagic.includes('agvtool new-version -all 45') && codemagic.includes('CURRENT_PROJECT_VERSION = 45;') && codemagic.includes('[ "$BUNDLE_VERSION" = "45" ]') && !/Build 37|CFBundleVersion 37|build number 37/.test(codemagic));
+check('iOS project defaults remain Build 43 and Codemagic stamps and guards Build 46', (pbxproj?.match(/CURRENT_PROJECT_VERSION = 43;/g) ?? []).length === 2 && (pbxproj?.match(/CURRENT_PROJECT_VERSION = [^;]+;/g) ?? []).length === 2 && codemagic.includes('agvtool new-version -all 46') && codemagic.includes('CURRENT_PROJECT_VERSION = 46;') && codemagic.includes('[ "$BUNDLE_VERSION" = "46" ]') && !/Build 37|CFBundleVersion 37|build number 37/.test(codemagic));
 
 // ── Report
 const width = Math.max(...results.map((r) => r.label.length));
