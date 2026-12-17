@@ -190,3 +190,18 @@ export const ADDRESS_RULE = `\nADDRESS RULE — FOLLOW EXACTLY: Do NOT include s
 // opens them (one-time, at their energy expense). Once stamped, the tour's
 // stops are permanently upgraded for all users.
 export const STOP_CONTENT_VERSION = 4;
+
+// A stop is "story pending" while either write-up is still only build-summary
+// length — the same 600-character line the enrichment pass treats as thin.
+// Such a stop shows skeleton text and skeleton narration, so the UI labels it
+// instead of letting it read as a thin tour. Notable people are deliberately
+// not part of this test: some stops genuinely have none documented, and they
+// must not wear the label forever.
+export const STORY_THIN_THRESHOLD = 600;
+
+export const isStoryPending = (s) =>
+  !!s &&
+  s.stop_type !== 'parking' &&
+  s.stop_type !== 'shuttle' &&
+  ((s.historical_info || '').trim().length < STORY_THIN_THRESHOLD ||
+    (s.paranormal_info || '').trim().length < STORY_THIN_THRESHOLD);

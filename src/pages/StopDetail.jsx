@@ -20,6 +20,7 @@ import { useEnergyGate, checkManifestationGate } from '@/hooks/useEnergyGate';
 import { canGenerate } from '@/lib/access';
 import UpgradePrompt from '@/components/UpgradePrompt';
 import EnergyCostBadge from '@/components/EnergyCostBadge';
+import StoryPendingBadge from '@/components/StoryPendingBadge';
 import { getNarrationLength, truncateText } from '@/lib/narrationLength';
 import { useCondensedTexts } from '@/hooks/useCondensedTexts';
 import { toast } from '@/components/ui/use-toast';
@@ -30,7 +31,7 @@ import EvidenceMedia from '@/components/EvidenceMedia';
 import { invalidateSignedMedia } from '@/hooks/useSignedMedia';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
-import { stripConclusionOpeners, CONCLUSION_PHRASE_RULE, BRAND_RULE_STOP, STOP_CONTENT_VERSION, ADDRESS_RULE } from '@/lib/stopContent';
+import { stripConclusionOpeners, CONCLUSION_PHRASE_RULE, BRAND_RULE_STOP, STOP_CONTENT_VERSION, ADDRESS_RULE, isStoryPending } from '@/lib/stopContent';
 import { rewriteForStopFocus } from '@/lib/enrichStops';
 import { stripUrlsForNarration } from '@/lib/urlText';
 import NarrationToggle from '@/components/NarrationToggle';
@@ -802,7 +803,15 @@ Return JSON with a "people" array, each item { name, story }. Output ONLY valid 
 
       <div className="px-4 pb-28 space-y-4 pt-3">
         <div className="p-4 rounded-xl border border-border/40 bg-card/40">
-          <h2 className="font-heading text-lg font-bold text-foreground mb-2">{stop.name}</h2>
+          <div className="flex flex-wrap items-center gap-2 mb-2">
+            <h2 className="font-heading text-lg font-bold text-foreground">{stop.name}</h2>
+            <StoryPendingBadge stop={stop} verified={tour?.verified === true} />
+          </div>
+          {tour?.verified !== true && isStoryPending(stop) && (
+            <p className="text-[11px] text-muted-foreground mb-2">
+              The full write-up for this stop hasn't been generated yet, so the short version is shown.
+            </p>
+          )}
           <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
             {stop.address && <span className="flex items-center gap-1"><MapPin className="w-3 h-3" /> {stop.address}</span>}
             <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> {stop.estimated_investigation_time}</span>
