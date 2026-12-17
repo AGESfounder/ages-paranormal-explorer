@@ -12,19 +12,21 @@ import { canGenerate } from '@/lib/access';
  *   to the LLM in a single call (1 manifestation energy per batch).
  * - Truncated text is shown immediately as a fallback while the LLM works,
  *   then swapped in when the polished version arrives.
- * - Free / out-of-energy users keep the simple truncated fallback (no charge).
+ * - A plan that may not run AI (or is out of energy) gets the COMPLETE text
+ *   instead: no request, no cached fragment, no upsell.
  *
  * @param {Object} textMap - { key: fullText }
  * @param {string} mode - 'whisper' | 'echo' | 'manifestation'
  * @returns {Object} { key: displayText }
  */
 export function useCondensedTexts(textMap, mode) {
+  // Always start from the complete write-ups. A cut fragment is only ever a
+  // fallback for a plan that may actually generate a condensed rewrite, so a
+  // reader is never shown text they cannot get in full.
   const [results, setResults] = useState(() => {
     const initial = {};
     for (const [key, text] of Object.entries(textMap || {})) {
-      if (!text) { initial[key] = ''; continue; }
-      if (mode === 'manifestation') { initial[key] = text; continue; }
-      initial[key] = getCachedCondensation(text, mode) || truncateText(text, mode);
+      initial[key] = text || '';
     }
     return initial;
   });
@@ -33,50 +35,43 @@ export function useCondensedTexts(textMap, mode) {
 
   useEffect(() => {
     const map = JSON.parse(serialized);
+    const fullText = () => Object.fromEntries(Object.entries(map).map(([k, v]) => [k, v || '']));
 
     if (mode === 'manifestation') {
-      setResults(Object.fromEntries(Object.entries(map).map(([k, v]) => [k, v || ''])));
+      setResults(fullText());
       return;
     }
 
-    // Start with cached values or truncated fallbacks
-    const initial = {};
-    const uncached = {};
-    for (const [key, text] of Object.entries(map)) {
-      if (!text) { initial[key] = ''; continue; }
-      const cached = getCachedCondensation(text, mode);
-      if (cached) { initial[key] = cached; continue; }
-      initial[key] = truncateText(text, mode);
-      uncached[key] = text;
-    }
-    setResults(initial);
-
-    if (Object.keys(uncached).length === 0) return;
-
     let cancelled = false;
     (async () => {
-      // Only a tier that may run AI gets a condensed rewrite. For everyone else
-      // the full write-up is shown: a sentence cut is not a summary, and asking
-      // the server to generate one on a plan that cannot raises an upgrade
-      // prompt the reader never asked for, once per text batch.
+      // A condensed rewrite IS an AI generation, so only a tier that may run one
+      // gets it. Everyone else reads the complete write-up: no request is made
+      // (so no upsell is raised on open) and no cached fragment is reused.
       let mayGenerate = false;
       try {
         mayGenerate = canGenerate(await withAppleLedger(await base44.auth.me()));
       } catch {
         mayGenerate = false;
       }
-      if (!mayGenerate) {
-        if (cancelled) return;
-        setResults(Object.fromEntries(Object.entries(map).map(([k, v]) => [k, v || ''])));
-        return;
-      }
+      if (cancelled) return;
+      if (!mayGenerate) { setResults(fullText()); return; }
+
       const gate = await checkManifestationGate();
-      if (!gate.allowed) {
-        // Paid tier out of energy: show the full write-up rather than a fragment.
-        if (cancelled) return;
-        setResults(Object.fromEntries(Object.entries(map).map(([k, v]) => [k, v || ''])));
-        return;
+      if (cancelled) return;
+      if (!gate.allowed) { setResults(fullText()); return; }
+
+      // Allowed: show cached or truncated text now, then the polished rewrite.
+      const next = {};
+      const uncached = {};
+      for (const [key, text] of Object.entries(map)) {
+        if (!text) { next[key] = ''; continue; }
+        const cached = getCachedCondensation(text, mode);
+        if (cached) { next[key] = cached; continue; }
+        next[key] = truncateText(text, mode);
+        uncached[key] = text;
       }
+      setResults(next);
+      if (Object.keys(uncached).length === 0) return;
 
       try {
         const condensed = await condenseTextsBatch(uncached, mode);

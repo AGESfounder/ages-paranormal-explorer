@@ -134,7 +134,7 @@ export default function StopDetail() {
   const ensureRichContent = async (currentStop, tourContext = {}) => {
     // Only a tier allowed to run AI fills a stop in. Everyone else reads the
     // stop as it stands, with no request made on their behalf.
-    if (user && !canGenerate(user)) return;
+    if (!canGenerate(user)) return;
     const gate = await checkManifestationGate();
     if (!gate.allowed) {
       setEnrichStatus({
