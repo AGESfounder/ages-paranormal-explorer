@@ -40,11 +40,11 @@ export default function TourStopRow({ stop, onNavigate, onNarrate, isSpeaking, i
               </span>
             )}
           </div>
-          <StoryPendingBadge stop={stop} className="mt-1" />
-          <p className="text-[10px] text-muted-foreground flex items-center gap-2 mt-0.5">
-            <Clock className="w-2.5 h-2.5" /> {stop.estimated_investigation_time}
+          <p className="text-[10px] text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+            <span className="inline-flex items-center gap-1"><Clock className="w-2.5 h-2.5" /> {stop.estimated_investigation_time}</span>
             {stop.travel_method === 'driving' && <span className="flex items-center gap-0.5 text-amber-400"><Car className="w-2.5 h-2.5" /> Drive</span>}
-            {stop.address && <><MapPin className="w-2.5 h-2.5" /> <span className="truncate">{stop.address}</span></>}
+            <StoryPendingBadge stop={stop} />
+            {stop.address && <span className="inline-flex min-w-0 max-w-full items-center gap-1"><MapPin className="w-2.5 h-2.5 shrink-0" /><span className="truncate">{stop.address}</span></span>}
           </p>
         </div>
         {(stop.hours_of_operation || stop.entry_fee) && (

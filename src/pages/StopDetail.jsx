@@ -804,7 +804,6 @@ Return JSON with a "people" array, each item { name, story }. Output ONLY valid 
       />
 
       <div className="px-4 pb-28 space-y-4 pt-3">
-        <StoryPendingNotice stop={stop} canBuild={canGenerate(user)} />
         <div className="p-4 rounded-xl border border-border/40 bg-card/40">
           <h2 className="font-heading text-lg font-bold text-foreground mb-2">{stop.name}</h2>
           <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
@@ -1031,6 +1030,7 @@ Return JSON with a "people" array, each item { name, story }. Output ONLY valid 
           </TabsContent>
         </Tabs>
 
+        <StoryPendingNotice stop={stop} canBuild={canGenerate(user)} />
         <StopComments stopId={stopId} tourId={stop.tour_id} />
 
         <div className="flex items-center gap-2">

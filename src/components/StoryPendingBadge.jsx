@@ -5,8 +5,8 @@ export default function StoryPendingBadge({ stop, className = '' }) {
   if (!isStoryPending(stop)) return null;
   return (
     <span
-      title="Not fully built: this stop still has summary-length history or paranormal content."
-      className={`inline-flex max-w-full items-center rounded-full border border-accent/40 bg-accent/10 px-2 py-0.5 text-[10px] font-heading uppercase tracking-wider text-accent-foreground ${className}`}
+      title="Summary available; expanded story details have not been added yet."
+      className={`inline-block max-w-full whitespace-nowrap text-[10px] font-body font-normal normal-case tracking-normal text-muted-foreground ${className}`}
     >
       Story Pending
     </span>
