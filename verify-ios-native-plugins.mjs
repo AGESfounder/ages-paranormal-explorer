@@ -241,10 +241,10 @@ for (const name of ['Debug', 'Release']) {
 }
 const codemagic = read('codemagic.yaml') ?? '';
 const productionIos = codemagic.split('\n  ios-capacitor-build:')[1]?.split(/\n  [\w-]+:/)[0] ?? '';
-// User-selected local source reference, not evidence of an external build result:
-// 2753be8c798477f04777ebb185a88716d3e6f40b, codemagic.yaml blob
-// b59f90fdfadd735450b1806e2e1f504fe2d3f77f. Keep its production configuration
-// with only Node 22, Xcode 27.2, marketing version 1.1 and Build 48 exceptions.
+// Build 48 local source reference, not evidence of an external build result:
+// 1134a29b1f7df66a4511d07d5317ffc097b166cf. Keep its standard App Store
+// export, distribution signing, integration and TestFlight submission settings
+// with Node 22, Xcode 27.2 and marketing version 1.1; only the build becomes 49.
 const productionHeader = `name: AGES iOS Capacitor build
     max_build_duration: 120
     instance_type: mac_mini_m2
@@ -264,7 +264,7 @@ const productionHeader = `name: AGES iOS Capacitor build
         XCODE_SCHEME: App
         VITE_BASE44_APP_ID: 6a2dfe40e73c2bacfe73eeb1
         VITE_BASE44_APP_BASE_URL: https://accessible-ghost-exploration-solutions.base44.app`;
-check('Production iOS preserves Build 43 signing, integration and environment with Node 22 and Xcode 27.2', productionIos.split('\n    scripts:')[0].trim() === productionHeader);
+check('Production iOS preserves App Store distribution signing, integration and environment with Node 22 and Xcode 27.2', productionIos.split('\n    scripts:')[0].trim() === productionHeader);
 const productionStepNames = [...productionIos.matchAll(/^      - name: (.+)$/gm)].map((match) => match[1]);
 const expectedProductionSteps = [
   'Install npm dependencies',
@@ -276,16 +276,15 @@ const expectedProductionSteps = [
   'Verify the iOS native plugin bridge registration',
   'Set the iOS build number',
   'Build the signed App Store IPA',
-  'Verify the exported IPA embeds Build 48',
+  'Verify the exported IPA embeds Build 49',
 ];
-check('Production iOS retains the Build 43 script sequence with Build 48 verification before publishing', JSON.stringify(productionStepNames) === JSON.stringify(expectedProductionSteps));
-check('iOS project defaults remain Build 43 and production Codemagic stamps and guards Build 48', (pbxproj?.match(/CURRENT_PROJECT_VERSION = 43;/g) ?? []).length === 2 && (pbxproj?.match(/CURRENT_PROJECT_VERSION = [^;]+;/g) ?? []).length === 2 && productionIos.includes('agvtool new-version -all 48') && productionIos.includes('CURRENT_PROJECT_VERSION = 48;') && productionIos.includes('[ "$BUNDLE_VERSION" = "48" ]') && !/Build 37|CFBundleVersion 37|build number 37/.test(codemagic));
+check('Production iOS retains the script sequence with Build 49 verification before publishing', JSON.stringify(productionStepNames) === JSON.stringify(expectedProductionSteps));
+check('iOS project defaults remain Build 43 and production Codemagic stamps and guards Build 49', (pbxproj?.match(/CURRENT_PROJECT_VERSION = 43;/g) ?? []).length === 2 && (pbxproj?.match(/CURRENT_PROJECT_VERSION = [^;]+;/g) ?? []).length === 2 && productionIos.includes('agvtool new-version -all 49') && productionIos.includes('CURRENT_PROJECT_VERSION = 49;') && productionIos.includes('[ "$BUNDLE_VERSION" = "49" ]') && !/Build 37|CFBundleVersion 37|build number 37/.test(codemagic));
 check('Production iOS keeps bundle ID com.ages.explorer and marketing version 1.1 guards', productionIos.includes('bundle_identifier: com.ages.explorer') && productionIos.includes('[ "$BUNDLE_ID" = "com.ages.explorer" ]') && productionIos.includes('[ "$SHORT_VERSION" = "1.1" ]'));
-const standardProfilesCommand = 'xcode-project use-profiles';
 const productionCommands = productionIos.split('\n').map((line) => line.trim());
-const profileSelectionIndex = productionCommands.indexOf(standardProfilesCommand);
+const profileSelectionIndex = productionCommands.indexOf('xcode-project use-profiles');
 const ipaBuildIndex = productionCommands.findIndex((line) => line.startsWith('xcode-project build-ipa '));
-check('Production iOS selects standard App Store export profiles before IPA export without an internal-only restriction', profileSelectionIndex >= 0 && ipaBuildIndex > profileSelectionIndex && productionCommands.filter((line) => line.startsWith('xcode-project use-profiles')).length === 1 && /^        distribution_type: app_store$/m.test(productionIos) && !productionIos.includes('testFlightInternalTestingOnly'));
+check('Production iOS uses plain use-profiles with App Store distribution signing and no internal-only export option', profileSelectionIndex >= 0 && ipaBuildIndex > profileSelectionIndex && productionCommands.filter((line) => line.startsWith('xcode-project use-profiles')).length === 1 && /^        distribution_type: app_store$/m.test(productionIos) && !productionIos.includes('testFlightInternalTestingOnly'));
 const productionExport = productionIos.split('      - name: Build the signed App Store IPA\n')[1]?.split('\n      - name:')[0]?.trim() ?? '';
 const expectedProductionExport = [
   'script: |',
@@ -295,7 +294,7 @@ const expectedProductionExport = [
   '            --config Release \\',
   '            --ipa-directory "$CM_BUILD_DIR/build/ios/ipa"',
 ].join('\n');
-check('Production iOS retains the exact Build 43 Release IPA export command without export overrides', productionExport === expectedProductionExport);
+check('Production iOS retains the exact Release IPA build command', productionExport === expectedProductionExport);
 const productionDistribution = productionIos.split('\n    artifacts:')[1] ?? '';
 const distributionSettings = productionDistribution.split('\n').filter((line) => line.trim() && !line.trimStart().startsWith('#')).join('\n');
 const expectedDistributionSettings = `      - build/ios/ipa/*.ipa
@@ -305,7 +304,7 @@ const expectedDistributionSettings = `      - build/ios/ipa/*.ipa
         auth: integration
         submit_to_testflight: true
         submit_to_app_store: false`;
-check('Production iOS retains Build 43 artifacts and integration-authenticated TestFlight-only publishing', distributionSettings === expectedDistributionSettings);
+check('Production iOS retains artifacts and integration authentication with TestFlight enabled, App Store submission disabled and no beta groups', distributionSettings === expectedDistributionSettings);
 const productionPublishing = productionIos.split('\n    publishing:')[1]?.split(/\n    \S/)[0] ?? '';
 check('Production iOS enables Codemagic TestFlight submission', (productionPublishing.match(/^        submit_to_testflight:.*$/gm) ?? []).join('\n') === '        submit_to_testflight: true');
 check('Production iOS disables App Store submission', (productionPublishing.match(/^        submit_to_app_store:.*$/gm) ?? []).join('\n') === '        submit_to_app_store: false');
