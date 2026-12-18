@@ -1,6 +1,7 @@
 import React from 'react';
 import { Clock, Car, Ship, MapPin, DollarSign, Info, ChevronRight, Volume2, VolumeX } from 'lucide-react';
 import { truncateText } from '@/lib/narrationLength';
+import StoryPendingBadge from '@/components/StoryPendingBadge';
 
 // Renders a single tour stop row. When `provided` is passed (from
 // @hello-pangea/dnd Draggable), the row is draggable with a drag handle on
@@ -39,6 +40,7 @@ export default function TourStopRow({ stop, onNavigate, onNarrate, isSpeaking, i
               </span>
             )}
           </div>
+          <StoryPendingBadge stop={stop} className="mt-1" />
           <p className="text-[10px] text-muted-foreground flex items-center gap-2 mt-0.5">
             <Clock className="w-2.5 h-2.5" /> {stop.estimated_investigation_time}
             {stop.travel_method === 'driving' && <span className="flex items-center gap-0.5 text-amber-400"><Car className="w-2.5 h-2.5" /> Drive</span>}

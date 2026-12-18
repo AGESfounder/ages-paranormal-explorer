@@ -45,6 +45,8 @@ import { addShuttleStop } from '@/lib/addShuttleStop';
 import { haversineDistance, getWalkingLimit } from '@/lib/routeOptimizer';
 import { changeParkingLocation } from '@/lib/parkingChange';
 import ParkingChangeDialog from '@/components/ParkingChangeDialog';
+import StoryPendingBadge from '@/components/StoryPendingBadge';
+import StoryPendingNotice from '@/components/StoryPendingNotice';
 
 const isThinContent = (s) => !s || s.trim().length < 600;
 
@@ -791,6 +793,7 @@ Return JSON with a "people" array, each item { name, story }. Output ONLY valid 
       <SectionHeader
         title={`Stop ${stop.stop_number}`}
         subtitle={stop.name}
+        badge={<StoryPendingBadge stop={stop} />}
         showBack
         onBack={() => navigate(`/tour/${stop.tour_id}`)}
         rightAction={
@@ -801,6 +804,7 @@ Return JSON with a "people" array, each item { name, story }. Output ONLY valid 
       />
 
       <div className="px-4 pb-28 space-y-4 pt-3">
+        <StoryPendingNotice stop={stop} canBuild={canGenerate(user)} />
         <div className="p-4 rounded-xl border border-border/40 bg-card/40">
           <h2 className="font-heading text-lg font-bold text-foreground mb-2">{stop.name}</h2>
           <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
