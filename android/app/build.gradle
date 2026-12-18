@@ -31,7 +31,6 @@ android {
         release {
             minifyEnabled true
             shrinkResources true
-            optimization { enable = true }
             ndk {
                 debugSymbolLevel 'symbol_table'
             }
