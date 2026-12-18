@@ -37,8 +37,15 @@ workflows:
           test -n "${CM_KEY_PASSWORD:-}" || { echo "CM_KEY_PASSWORD is missing."; exit 1; }
       - name: Build Android release artifacts
         script: |
+          set -eu
           cd "$CM_BUILD_DIR/android"
-          ./gradlew assembleRelease bundleRelease
+          if ./gradlew assembleRelease bundleRelease --console=plain --stacktrace > gradle-build.log 2>&1; then
+            GRADLE_STATUS=0
+          else
+            GRADLE_STATUS=$?
+          fi
+          cat gradle-build.log || true
+          exit "$GRADLE_STATUS"
       - name: Verify the Android App Bundle signature
         script: |
           set -eu
@@ -50,9 +57,34 @@ workflows:
             echo "The Android App Bundle is not signed. Failing the workflow."
             exit 1
           }
+      - name: Extract and verify Android R8 diagnostics
+        script: |
+          set -eu
+          cd "$CM_BUILD_DIR"
+          AAB="android/app/build/outputs/bundle/release/app-release.aab"
+          R8_DIR="android/app/build/outputs/mapping/release"
+          mkdir -p "$R8_DIR"
+          unzip -p "$AAB" 'BUNDLE-METADATA/com.android.tools/r8.json' > "$R8_DIR/r8.json"
+          test -s "$R8_DIR/r8.json" || { echo "R8 metadata is empty or missing."; exit 1; }
+          node -e 'JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"))' "$R8_DIR/r8.json"
+          for DIAGNOSTIC in \
+            android/gradle-build.log \
+            "$R8_DIR/configuration.txt" \
+            "$R8_DIR/mapping.txt" \
+            "$R8_DIR/usage.txt" \
+            "$R8_DIR/seeds.txt" \
+            "$R8_DIR/r8.json"; do
+            test -f "$DIAGNOSTIC" || { echo "Expected Android diagnostic was not produced at $DIAGNOSTIC."; exit 1; }
+          done
     artifacts:
       - android/app/build/outputs/**/*.apk
       - android/app/build/outputs/**/*.aab
+      - android/gradle-build.log
+      - android/app/build/outputs/mapping/release/configuration.txt
+      - android/app/build/outputs/mapping/release/mapping.txt
+      - android/app/build/outputs/mapping/release/usage.txt
+      - android/app/build/outputs/mapping/release/seeds.txt
+      - android/app/build/outputs/mapping/release/r8.json
 
   ios-capacitor-build:
     name: AGES iOS Capacitor build
