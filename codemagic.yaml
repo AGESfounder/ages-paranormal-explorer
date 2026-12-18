@@ -35,6 +35,31 @@ workflows:
           test -n "${CM_KEYSTORE_PASSWORD:-}" || { echo "CM_KEYSTORE_PASSWORD is missing."; exit 1; }
           test -n "${CM_KEY_ALIAS:-}" || { echo "CM_KEY_ALIAS is missing."; exit 1; }
           test -n "${CM_KEY_PASSWORD:-}" || { echo "CM_KEY_PASSWORD is missing."; exit 1; }
+      - name: Inspect Android release runtime dependencies
+        script: |
+          set -eu
+          cd "$CM_BUILD_DIR"
+          REPORT="android/android-release-runtime-dependencies.txt"
+          if (cd "$CM_BUILD_DIR/android" && ./gradlew --console=plain :app:dependencies --configuration releaseRuntimeClasspath) > "$REPORT" 2>&1; then
+            echo "Saved the complete Android release runtime dependency report to $REPORT."
+          else
+            GRADLE_STATUS=$?
+            cat "$REPORT"
+            exit "$GRADLE_STATUS"
+          fi
+          if grep -i 'amazon' "$REPORT"; then
+            echo "Unexpected Amazon dependency found in releaseRuntimeClasspath."
+            exit 1
+          fi
+          grep -F 'com.revenuecat.purchases:purchases:10.9.0' "$REPORT" >/dev/null || {
+            echo "RevenueCat base purchases 10.9.0 was not found in releaseRuntimeClasspath."
+            exit 1
+          }
+          grep -F 'com.android.billingclient:billing:8.3.0' "$REPORT" >/dev/null || {
+            echo "Google Play Billing 8.3.0 was not found in releaseRuntimeClasspath."
+            exit 1
+          }
+          echo "Verified: no Amazon dependencies; RevenueCat purchases 10.9.0; Google Play Billing 8.3.0."
       - name: Build Android release artifacts
         script: |
           set -eu
@@ -80,6 +105,7 @@ workflows:
       - android/app/build/outputs/**/*.apk
       - android/app/build/outputs/**/*.aab
       - android/gradle-build.log
+      - android/android-release-runtime-dependencies.txt
       - android/app/build/outputs/mapping/release/configuration.txt
       - android/app/build/outputs/mapping/release/mapping.txt
       - android/app/build/outputs/mapping/release/usage.txt

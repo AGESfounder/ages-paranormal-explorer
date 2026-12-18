@@ -1,5 +1,9 @@
 apply plugin: 'com.android.application'
 
+configurations.configureEach {
+    exclude group: 'com.revenuecat.purchases', module: 'purchases-store-amazon'
+}
+
 android {
     namespace "com.ages.explorer"
     compileSdk rootProject.ext.compileSdkVersion
