@@ -137,6 +137,10 @@ export default function StopDetail() {
     // Only a tier allowed to run AI fills a stop in. Everyone else reads the
     // stop as it stands, with no request made on their behalf.
     if (!canGenerate(user)) return;
+    const needsFull = isThinContent(currentStop.historical_info) || isThinContent(currentStop.paranormal_info);
+    // A complete stop whose people are already saved (or whose people lookup is
+    // out of strikes) needs nothing, so it is never gated and shows no notice.
+    if (!needsFull && !needsPeopleLookup(currentStop)) return;
     const gate = await checkManifestationGate();
     if (!gate.allowed) {
       setEnrichStatus({
@@ -156,10 +160,6 @@ export default function StopDetail() {
       // modal. The status block carries the route to the upgrade prompt.
       return;
     }
-    const needsFull = isThinContent(currentStop.historical_info) || isThinContent(currentStop.paranormal_info);
-    // Either the rich write-ups already carry people, or the people lookup is
-    // out of strikes: nothing left to do here.
-    if (!needsFull && !needsPeopleLookup(currentStop)) return;
     setPeopleLoading(true);
     setEnrichStatus({ state: 'loading', message: 'Generating detailed stop content…' });
     try {
