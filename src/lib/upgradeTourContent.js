@@ -27,8 +27,10 @@ export const needsFullContent = (s) =>
 
 // Returns { stops, complete } when it ran, or null when nothing was needed.
 // Throws when the plan/energy gate refuses — callers treat that as "not now".
+// A validated tour is filled too: only stops still at summary length are
+// rewritten, so finished human-approved write-ups are never replaced.
 export default async function upgradeTourContent(tour, stops, onProgress) {
-  if (!tour || tour.verified === true) return null;
+  if (!tour) return null;
   if (!(stops || []).some(needsFullContent)) return null;
   const { enrichedStops } = await enrichTourStops(tour, stops, onProgress);
   const complete = !enrichedStops.some(needsFullContent);

@@ -253,8 +253,9 @@ export default function TourDetail() {
   // Every stop gets its full write-up when the TOUR is opened, not only when
   // that one stop happens to be opened on its own, so a tour can no longer sit
   // at build-summary length with a short stop nobody fixes. Runs once per tour
-  // per visit, never on a validated tour, and the plan/energy gate inside
-  // decides whether it may run at all.
+  // per visit — including on a validated tour, because a short write-up is not
+  // approved content — and the plan/energy gate inside decides whether it may
+  // run at all. Only stops still at summary length are touched.
   useEffect(() => {
     if (loading || !tour || !stops.length) return;
     // Only a tier allowed to run AI fills stop write-ups. Every other tier reads
@@ -262,7 +263,7 @@ export default function TourDetail() {
     if (!canGenerate(user)) return;
     if (contentFillRef.current === tour.id) return;
     contentFillRef.current = tour.id;
-    if (tour.verified === true || !stops.some(needsFullContent)) return;
+    if (!stops.some(needsFullContent)) return;
     setContentFill({ completed: 0, total: 0 });
     upgradeTourContent(tour, stops, (completed, total) => setContentFill({ completed, total }))
       .then(result => {
