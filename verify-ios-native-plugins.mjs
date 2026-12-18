@@ -241,10 +241,10 @@ for (const name of ['Debug', 'Release']) {
 }
 const codemagic = read('codemagic.yaml') ?? '';
 const productionIos = codemagic.split('\n  ios-capacitor-build:')[1]?.split(/\n  [\w-]+:/)[0] ?? '';
-// Build 48 local source reference, not evidence of an external build result:
-// 1134a29b1f7df66a4511d07d5317ffc097b166cf. Keep its standard App Store
+// Build 49 local source reference for the successful workflow reported by the user:
+// 101221d01519372bb6d4e107d786eaf61a42a3c1. Keep its standard App Store
 // export, distribution signing, integration and TestFlight submission settings
-// with Node 22, Xcode 27.2 and marketing version 1.1; only the build becomes 49.
+// with Node 22, Xcode 27.2 and marketing version 1.1; only the build becomes 50.
 const productionHeader = `name: AGES iOS Capacitor build
     max_build_duration: 120
     instance_type: mac_mini_m2
@@ -276,10 +276,10 @@ const expectedProductionSteps = [
   'Verify the iOS native plugin bridge registration',
   'Set the iOS build number',
   'Build the signed App Store IPA',
-  'Verify the exported IPA embeds Build 49',
+  'Verify the exported IPA embeds Build 50',
 ];
-check('Production iOS retains the script sequence with Build 49 verification before publishing', JSON.stringify(productionStepNames) === JSON.stringify(expectedProductionSteps));
-check('iOS project defaults remain Build 43 and production Codemagic stamps and guards Build 49', (pbxproj?.match(/CURRENT_PROJECT_VERSION = 43;/g) ?? []).length === 2 && (pbxproj?.match(/CURRENT_PROJECT_VERSION = [^;]+;/g) ?? []).length === 2 && productionIos.includes('agvtool new-version -all 49') && productionIos.includes('CURRENT_PROJECT_VERSION = 49;') && productionIos.includes('[ "$BUNDLE_VERSION" = "49" ]') && !/Build 37|CFBundleVersion 37|build number 37/.test(codemagic));
+check('Production iOS retains the script sequence with Build 50 verification before publishing', JSON.stringify(productionStepNames) === JSON.stringify(expectedProductionSteps));
+check('iOS project defaults remain Build 43 and production Codemagic stamps and guards Build 50', (pbxproj?.match(/CURRENT_PROJECT_VERSION = 43;/g) ?? []).length === 2 && (pbxproj?.match(/CURRENT_PROJECT_VERSION = [^;]+;/g) ?? []).length === 2 && productionIos.includes('agvtool new-version -all 50') && productionIos.includes('CURRENT_PROJECT_VERSION = 50;') && productionIos.includes('[ "$BUNDLE_VERSION" = "50" ]') && !/Build 37|CFBundleVersion 37|build number 37/.test(codemagic));
 check('Production iOS keeps bundle ID com.ages.explorer and marketing version 1.1 guards', productionIos.includes('bundle_identifier: com.ages.explorer') && productionIos.includes('[ "$BUNDLE_ID" = "com.ages.explorer" ]') && productionIos.includes('[ "$SHORT_VERSION" = "1.1" ]'));
 const productionCommands = productionIos.split('\n').map((line) => line.trim());
 const profileSelectionIndex = productionCommands.indexOf('xcode-project use-profiles');
