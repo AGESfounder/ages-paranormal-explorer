@@ -309,7 +309,11 @@ Return JSON with a "people" array, each item { name, story }. Output ONLY valid 
         // Determine if this is the first tour stop (for enrichment context)
         const minStopNum = tourSiblings.length > 0 ? Math.min(...tourSiblings.map(s => s.stop_number || 0)) : 0;
         const stopIsFirst = currentStop.stop_type !== 'parking' && currentStop.stop_type !== 'shuttle' && (currentStop.stop_number || 0) === minStopNum;
-        if (tourData?.verified !== true && currentStop.stop_type !== 'parking' && currentStop.stop_type !== 'shuttle' && (isThinContent(currentStop.historical_info) || isThinContent(currentStop.paranormal_info) || !currentStop.people || currentStop.people.length === 0)) {
+        // A thin stop fills in whether or not the tour is human-validated: a
+        // short write-up is not approved content worth protecting, and leaving
+        // validated tours unbuilt kept the flag on them forever. Complete stops
+        // still return untouched inside ensureRichContent.
+        if (currentStop.stop_type !== 'parking' && currentStop.stop_type !== 'shuttle' && (isThinContent(currentStop.historical_info) || isThinContent(currentStop.paranormal_info) || !currentStop.people || currentStop.people.length === 0)) {
           const siblingNames = tourSiblings.filter(s => s.id !== currentStop.id).map(s => s.name).filter(Boolean);
           ensureRichContent(currentStop, {
             title: tourData?.title,
@@ -903,7 +907,7 @@ Return JSON with a "people" array, each item { name, story }. Output ONLY valid 
                 onClick={() => { setGateReason(enrichStatus.reason); setShowUpgrade(true); }}
                 className="text-[11px] font-heading uppercase tracking-wider text-primary underline-offset-2 hover:underline"
               >
-                View options
+                {enrichStatus.reason === 'energy' ? 'Get More Energy' : 'See Plans'}
               </button>
             )}
           </div>
