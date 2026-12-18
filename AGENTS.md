@@ -57,8 +57,13 @@
 - Full untrimmed Android exports may proceed when source duration metadata is unavailable if source tracks are readable; validate the transformed output's expected tracks and positive duration. Keep strict duration/sample-timeline checks for trimmed exports.
 - Prepared Android audio is M4A in `Music/AGES`; the save result and UI should report that destination. MediaStore writes use pending rows where supported and remove an inserted row after a failed write.
 - An Android-only `Copy save diagnostics` action is available beside save errors. Reports are session-local and include build/platform, stage, MIME/size, trim request, and safe native diagnostics; never include recording bytes, paths, or account data.
-- Android `versionCode` remains 36 in `android/app/build.gradle`. CatDoes cannot compile or test the Android Java/Gradle path for this target. Do not run native builds, Codemagic, or Play Store uploads. Report native code as written but unverified until the user builds it in Android Studio and tests a physical Android phone and tablet.
+- Android `versionCode` is 37 after source-only R8 preparation; `versionName` remains 1.0. CatDoes cannot compile or test the Android Java/Gradle path for this target. Do not run native builds, Codemagic, or Play Store uploads. Report native code as written but unverified until the user builds it in Android Studio and tests a physical Android phone and tablet.
 - Preserve visible save errors and the original recording for retry when preparation or Journal save fails. Avoid claiming Media3 can process every device codec or long/unseekable source until physical-device testing confirms it.
+
+## Android R8 and Play compliance route
+- The user selected source-only Android R8 and Play-compliance preparation for this existing Capacitor target. Keep the app on Vite + Capacitor and keep all implementation changes Android-only. Do not touch iOS configuration or push, build, or upload without separate approval.
+- CatDoes cannot compile or test the Android Gradle path, generate a release AAB, or inspect Play Console Android Vitals in this workspace. R8 percentages, Android memory P90, and 16 KB page-size compatibility remain unverified until the user builds a signed release AAB in Android Studio, tests it on physical devices, and reviews the bundle and Vitals in Play Console.
+- Preserve Capacitor and vendor consumer ProGuard rules. Do not add broad keep/dont rules or claim the 25% DEX thresholds, memory limits, or 16 KB compatibility from source settings alone.
 
 ## iOS compatibility upgrade and deployment target
 - The user authorized the Capacitor 8.7.1 / RevenueCat 13.1.7 / AdMob 8.2.1 compatibility implementation only. Rollback reference: existing GitHub `main` commit `8bf64d1ea72f11593ea21f70507a9f1c9d853552` in `AGESfounder/ages-paranormal-explorer`; no backup tag/branch/push was created. Stop for user review before any native workflow, publishing, or GitHub push.

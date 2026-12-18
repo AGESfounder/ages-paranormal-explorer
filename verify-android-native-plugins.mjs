@@ -20,10 +20,15 @@ const java = (path) => read(path).replace(/"(?:\\.|[^"\\])*"|\/\*[\s\S]*?\*\/|\/
 const nativePath = 'android/app/src/main/java/com/ages/explorer/';
 
 const gradle = read('android/app/build.gradle');
-for (const [key, value] of [['namespace', '"com.ages.explorer"'], ['applicationId', '"com.ages.explorer"'], ['versionCode', '36'], ['versionName', '"1.0"']]) {
+for (const [key, value] of [['namespace', '"com.ages.explorer"'], ['applicationId', '"com.ages.explorer"'], ['versionCode', '37'], ['versionName', '"1.0"']]) {
   const values = [...gradle.matchAll(new RegExp(`^\\s*${key}\\s+([^\\r\\n]+)`, 'gm'))];
   check(`Android ${key} is exactly ${value}`, values.length === 1 && values[0][1].trim() === value);
 }
+const releaseBlock = gradle.match(/buildTypes\s*\{\s*release\s*\{([\s\S]*?)\n\s*\}\s*\}/)?.[1] ?? '';
+const gradleProperties = read('android/gradle.properties');
+check('Android release enables R8 minification and resource shrinking', /\bminifyEnabled\s+true\b/.test(releaseBlock) && /\bshrinkResources\s+true\b/.test(releaseBlock));
+check('Android release uses optimized R8 defaults and retains app ProGuard rules', /proguardFiles\s+getDefaultProguardFile\('proguard-android-optimize\.txt'\),\s*'proguard-rules\.pro'/.test(releaseBlock));
+check('AGP optimized resource shrinking is enabled', /^android\.r8\.optimizedResourceShrinking=true$/m.test(gradleProperties));
 const config = read('capacitor.config.ts');
 check('Capacitor keeps com.ages.explorer and dist', /appId:\s*'com\.ages\.explorer'/.test(config) && /webDir:\s*'dist'/.test(config));
 const variables = read('android/variables.gradle');
@@ -356,9 +361,9 @@ const sync = workflow.indexOf('script: npx cap sync android');
 const verify = workflow.indexOf('npm run verify:android-native-plugins');
 const compile = workflow.indexOf('./gradlew assembleRelease bundleRelease');
 check('Android workflow orders web build, Android sync, static gate, then Gradle', build >= 0 && sync > build && verify > sync && compile > verify);
-check('Current CI and native metadata identify Android Build 36 alongside iOS Build 43',
-  workflow.includes('Verify Android Version 36 and native plugin wiring before Gradle')
-  && /\bversionCode\s+36\b/.test(gradle)
+check('Android CI and metadata identify Build 37 while preserving the checked-in iOS project value',
+  workflow.includes('Verify Android Version 37 and native plugin wiring before Gradle')
+  && /\bversionCode\s+37\b/.test(gradle)
   && read('ios/App/App.xcodeproj/project.pbxproj').includes('CURRENT_PROJECT_VERSION = 43;'));
 check('Android workflow keeps signing and signature verification', workflow.includes('- ages-explorer-upload') && workflow.includes('jarsigner -verify -verbose -certs'));
 
