@@ -6,7 +6,7 @@ export default function StoryPendingBadge({ stop, className = '' }) {
   return (
     <span
       title="Summary available; expanded story details have not been added yet."
-      className={`inline-block max-w-full whitespace-nowrap text-[10px] font-body font-normal normal-case tracking-normal text-muted-foreground ${className}`}
+      className={`inline-block max-w-full whitespace-nowrap text-[10px] font-body font-normal normal-case tracking-normal text-purple-300/85 ${className}`}
     >
       Story Pending
     </span>
