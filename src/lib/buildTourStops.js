@@ -6,6 +6,7 @@ import auditThinTour from '@/lib/auditThinTour';
 import saveTourStopBatch from '@/lib/saveTourStopBatch';
 import finalizeTourBuild from '@/lib/finalizeTourBuild';
 import rewriteAreaIntro from '@/lib/tourIntro';
+import upgradeTourContent from '@/lib/upgradeTourContent';
 
 const builds = new Map();
 
@@ -125,7 +126,22 @@ ${BRAND_RULE_STOP}${ADDRESS_RULE}${CONCLUSION_PHRASE_RULE}`;
       ? { special_circumstance: true, special_circumstance_reason: shortfall }
       : { special_circumstance: false, special_circumstance_reason: '' };
     await base44.entities.Tour.update(tour.id, label);
-    return { ...built, tour: { ...finalTour, ...label } };
+    const completedTour = { ...finalTour, ...label };
+    // A build no longer ends at summary length. The full history, paranormal
+    // write-up and notable people for every stop are generated here, as part of
+    // the build, so the tour is complete before any visitor can open it.
+    // Otherwise completion depended on a paid tier opening the tour, and
+    // Observer, Seeker and Technician users met skeleton stops that would never
+    // fill in for them. A failure here never fails the build: the tour stays
+    // flagged as it is and the next pass picks the missing stops up.
+    let completedStops = built.stops;
+    try {
+      const content = await upgradeTourContent(completedTour, built.stops);
+      if (content?.stops) completedStops = content.stops;
+    } catch (error) {
+      console.error('Stop content completion did not finish; it retries on the next pass:', error);
+    }
+    return { ...built, tour: completedTour, stops: completedStops };
   } catch (error) {
     await base44.entities.Tour.update(tour.id, { build_status: 'needs_review' });
     throw error;
