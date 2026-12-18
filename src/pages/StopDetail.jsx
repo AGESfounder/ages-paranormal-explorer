@@ -30,7 +30,7 @@ import EvidenceMedia from '@/components/EvidenceMedia';
 import { invalidateSignedMedia } from '@/hooks/useSignedMedia';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
-import { stripConclusionOpeners, CONCLUSION_PHRASE_RULE, BRAND_RULE_STOP, STOP_CONTENT_VERSION, ADDRESS_RULE } from '@/lib/stopContent';
+import { stripConclusionOpeners, CONCLUSION_PHRASE_RULE, BRAND_RULE_STOP, STOP_CONTENT_VERSION, ADDRESS_RULE, needsPeopleLookup } from '@/lib/stopContent';
 import { rewriteForStopFocus } from '@/lib/enrichStops';
 import { stripUrlsForNarration } from '@/lib/urlText';
 import NarrationToggle from '@/components/NarrationToggle';
@@ -157,7 +157,9 @@ export default function StopDetail() {
       return;
     }
     const needsFull = isThinContent(currentStop.historical_info) || isThinContent(currentStop.paranormal_info);
-    if (!needsFull && currentStop.people && currentStop.people.length > 0) return;
+    // Either the rich write-ups already carry people, or the people lookup is
+    // out of strikes: nothing left to do here.
+    if (!needsFull && !needsPeopleLookup(currentStop)) return;
     setPeopleLoading(true);
     setEnrichStatus({ state: 'loading', message: 'Generating detailed stop content…' });
     try {
@@ -227,6 +229,11 @@ Return JSON with a "people" array, each item { name, story }. Output ONLY valid 
         if (data) {
           generatedPeople = (data.people || []).filter(p => p.name && p.story);
           if (generatedPeople.length) updates.people = generatedPeople;
+        }
+        // Nobody found: count the strike, so a stop with no documented figures
+        // stops being asked about after three openings.
+        if (!generatedPeople.length) {
+          updates.people_lookup_attempts = (currentStop.people_lookup_attempts || 0) + 1;
         }
       }
       if (Object.keys(updates).length) {

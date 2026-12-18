@@ -205,3 +205,15 @@ export const isStoryPending = (s) =>
   s.stop_type !== 'shuttle' &&
   ((s.historical_info || '').trim().length < STORY_THIN_THRESHOLD ||
     (s.paranormal_info || '').trim().length < STORY_THIN_THRESHOLD);
+
+// Three strikes for the people lookup. A stop whose write-ups are already full
+// but has nobody saved gets a people-only pass on opening; when that pass finds
+// nobody it counts a strike. After three strikes the stop is left alone, so a
+// place with genuinely no documented figures is never asked about again.
+export const PEOPLE_LOOKUP_LIMIT = 3;
+
+export const peopleLookupExhausted = (s) =>
+  (s?.people_lookup_attempts || 0) >= PEOPLE_LOOKUP_LIMIT;
+
+export const needsPeopleLookup = (s) =>
+  (!s?.people || s.people.length === 0) && !peopleLookupExhausted(s);

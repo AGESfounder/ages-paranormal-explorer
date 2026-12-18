@@ -1,6 +1,6 @@
 import { base44 } from '@/api/base44Client';
 import { enrichTourStops } from '@/lib/enrichStops';
-import { STOP_CONTENT_VERSION } from '@/lib/stopContent';
+import { STOP_CONTENT_VERSION, needsPeopleLookup } from '@/lib/stopContent';
 
 // A build only writes a short summary for each stop. The full history and
 // paranormal write-ups are supposed to be filled in afterwards — but that used
@@ -17,13 +17,12 @@ const THIN_THRESHOLD = 600;
 const isTourStop = (s) => s.stop_type !== 'parking' && s.stop_type !== 'shuttle';
 
 // A stop still needs work when either write-up is only a summary, or when the
-// notable people behind it were never extracted.
+// notable people behind it were never extracted — up to three strikes.
 export const needsFullContent = (s) =>
   isTourStop(s) &&
   ((s.historical_info || '').trim().length < THIN_THRESHOLD ||
     (s.paranormal_info || '').trim().length < THIN_THRESHOLD ||
-    !s.people ||
-    s.people.length === 0);
+    needsPeopleLookup(s));
 
 // Returns { stops, complete } when it ran, or null when nothing was needed.
 // Throws when the plan/energy gate refuses — callers treat that as "not now".

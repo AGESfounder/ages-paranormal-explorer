@@ -3,7 +3,7 @@
 // offline users only see the 2-3 sentence skeleton summaries.
 import { base44 } from '@/api/base44Client';
 import { callJson } from '@/lib/llmJson';
-import { stripConclusionOpeners, BRAND_RULE_STOP, CONCLUSION_PHRASE_RULE, STOP_CONTENT_VERSION, ADDRESS_RULE } from '@/lib/stopContent';
+import { stripConclusionOpeners, BRAND_RULE_STOP, CONCLUSION_PHRASE_RULE, STOP_CONTENT_VERSION, ADDRESS_RULE, needsPeopleLookup } from '@/lib/stopContent';
 import { checkManifestationGate } from '@/hooks/useEnergyGate';
 import { estimateStopTime, estimateTourDuration } from '@/lib/estimateTimes';
 import { ENRICH_BATCH_SIZE, enrichStopBatch } from '@/lib/enrichBatch';
@@ -213,8 +213,7 @@ function needsEnrichment(stop) {
   return (
     isThinContent(stop.historical_info) ||
     isThinContent(stop.paranormal_info) ||
-    !stop.people ||
-    stop.people.length === 0
+    needsPeopleLookup(stop)
   );
 }
 
@@ -290,6 +289,12 @@ async function runEnrichment(tour, stops, { force }, onProgress) {
         } catch (e) {
           console.error(`Enrichment failed for ${s.name}:`, e);
         }
+      }
+
+      // Three strikes: a stop with full write-ups where nobody was found counts
+      // one attempt, so it stops being asked about after three openings.
+      if (modes[k] === 'people' && !(updates.people && updates.people.length)) {
+        updates.people_lookup_attempts = (s.people_lookup_attempts || 0) + 1;
       }
 
       if (Object.keys(updates).length > 0) {

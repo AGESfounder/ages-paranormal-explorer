@@ -112,6 +112,11 @@
         }
       }
     },
+    "people_lookup_attempts": {
+      "type": "number",
+      "default": 0,
+      "description": "How many times a people-only lookup has run on this stop with rich write-ups and come back with nobody. After 3 the lookup stops for good, so a stop with no documented figures is never asked about again."
+    },
     "geocoded": {
       "type": "boolean",
       "default": false,
