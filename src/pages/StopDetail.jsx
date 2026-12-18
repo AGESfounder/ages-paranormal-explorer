@@ -26,7 +26,6 @@ import { toast } from '@/components/ui/use-toast';
 import { verifyStopLocation, placeStopLocation } from '@/lib/verifyStop';
 import { parkingDisplay } from '@/lib/parkingLabel';
 import StopVerificationPhoto from '@/components/StopVerificationPhoto';
-import { isStoryPending } from '@/lib/stopContent';
 import EvidenceMedia from '@/components/EvidenceMedia';
 import { invalidateSignedMedia } from '@/hooks/useSignedMedia';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -855,15 +854,7 @@ Return JSON with a "people" array, each item { name, story }. Output ONLY valid 
             </div>
           </div>
         )}
-        {isStoryPending(stop) && (
-          <div className="flex items-center gap-2 p-3 rounded-xl border border-violet-500/30 bg-violet-500/5">
-            <BookOpen className="w-4 h-4 text-violet-300 shrink-0" />
-            <div>
-              <p className="text-xs font-heading uppercase tracking-wider text-violet-300">Story Pending</p>
-              <p className="text-[10px] text-muted-foreground">The full write-up for this stop is still being researched, so what you see here is the short summary.</p>
-            </div>
-          </div>
-        )}
+
         {(isPaid || isAdmin) && (
           <div className="p-3 rounded-xl border border-primary/30 bg-primary/5">
             <StopVerificationPhoto
