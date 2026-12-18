@@ -119,9 +119,9 @@ workflows:
       - name: Set the iOS build number
         script: |
           # CFBundleVersion comes from CURRENT_PROJECT_VERSION in the checked-out
-          # project.pbxproj. Build 48 shipped without the Story Pending badges
-          # because it was archived from a commit made before that fix; this
-          # release requires Build 49.
+          # project.pbxproj. The original Story Pending badges were added, then
+          # removed by a later edit before the Build 48 preparation change.
+          # The badges are restored in the current source; this is Build 49.
           # Hard-stamp 49 deterministically (no App Store Connect lookup) so the
           # archived IPA always embeds CFBundleVersion 49 regardless of what the
           # checked-out project file contains. `agvtool new-version` only writes
