@@ -6,7 +6,7 @@ workflows:
     environment:
       android_signing:
         - ages-explorer-upload
-      node: 20
+      node: 22
       java: 21
       vars:
         VITE_BASE44_APP_ID: 6a2dfe40e73c2bacfe73eeb1
