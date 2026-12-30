@@ -6,8 +6,8 @@ export default function TourBuildStatus({ status }) {
     <div role="status" className="rounded-lg border border-border bg-card p-3 space-y-1">
       <p className="text-xs font-heading text-primary uppercase tracking-wider">{status === 'building' ? 'Build not finished' : 'Tour needs review'}</p>
       <p className="text-xs text-muted-foreground">{status === 'building'
-        ? 'A build was started but has not been confirmed complete. Reopen after it finishes; no second build will start automatically.'
-        : 'Some build checks could not be confirmed. Saved stops are preserved; opening this tour will not move or regenerate them.'}</p>
+        ? 'The route build has not been confirmed complete. Saved stops remain available; story completion is shown separately.'
+        : 'Some location or route checks could not be confirmed. Saved stops are preserved; story completion is shown separately.'}</p>
     </div>
   );
 }

@@ -217,3 +217,15 @@ export const peopleLookupExhausted = (s) =>
 
 export const needsPeopleLookup = (s) =>
   (!s?.people || s.people.length === 0) && !peopleLookupExhausted(s);
+
+// Story completion must never overwrite a newly placed pin, route, or address.
+export function mergeSavedStories(stops, saved) {
+  const byId = new Map(saved.map(s => [s.id, s]));
+  const fields = ['historical_info', 'paranormal_info', 'people', 'people_lookup_attempts', 'estimated_investigation_time'];
+  return stops.map(stop => {
+    const source = byId.get(stop.id);
+    if (!source) return stop;
+    const updates = Object.fromEntries(fields.filter(field => Object.prototype.hasOwnProperty.call(source, field)).map(field => [field, source[field]]));
+    return { ...stop, ...updates };
+  });
+}

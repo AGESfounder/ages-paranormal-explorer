@@ -1,6 +1,6 @@
 import { base44 } from '@/api/base44Client';
 import { enrichTourStops } from '@/lib/enrichStops';
-import { STOP_CONTENT_VERSION, needsPeopleLookup } from '@/lib/stopContent';
+import { STOP_CONTENT_VERSION, needsPeopleLookup, isStoryPending } from '@/lib/stopContent';
 
 // A build only writes a short summary for each stop. The full history and
 // paranormal write-ups are supposed to be filled in afterwards — but that used
@@ -31,10 +31,12 @@ export const needsFullContent = (s) =>
 export default async function upgradeTourContent(tour, stops, onProgress) {
   if (!tour) return null;
   if (!(stops || []).some(needsFullContent)) return null;
-  const { enrichedStops } = await enrichTourStops(tour, stops, onProgress);
-  const complete = !enrichedStops.some(needsFullContent);
+  const result = await enrichTourStops(tour, stops, onProgress);
+  // A successful empty people lookup is finished work for this visit, not a
+  // failed story. Its remaining strikes are reserved for later visits.
+  const complete = !result.enrichedStops.some(isStoryPending) && !result.failedStops.length && !result.error;
   if (complete) {
     await base44.entities.Tour.update(tour.id, { content_version: STOP_CONTENT_VERSION });
   }
-  return { stops: enrichedStops, complete };
+  return { ...result, stops: result.enrichedStops, complete };
 }

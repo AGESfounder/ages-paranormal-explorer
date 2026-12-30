@@ -13,6 +13,7 @@
 // wrong content.
 import { callJson, extractJson } from '@/lib/llmJson';
 import { BRAND_RULE_STOP, CONCLUSION_PHRASE_RULE, ADDRESS_RULE } from '@/lib/stopContent';
+import { isStoryBuildBlocked } from '@/lib/storyBuildErrors';
 
 export const ENRICH_BATCH_SIZE = 2;
 const THIN_THRESHOLD = 600;
@@ -181,7 +182,7 @@ export function parseBatchResponse(raw, stops) {
     const idx = Number.isInteger(entry.index) ? entry.index : pos;
     if (idx < 0 || idx >= out.length || out[idx]) return;
     const normalized = normalizeEntry(entry);
-    if (normalized.historical_info || normalized.paranormal_info || normalized.people.length) {
+    if (normalized.historical_info || normalized.paranormal_info || Array.isArray(entry.people)) {
       out[idx] = normalized;
     }
   });
@@ -292,6 +293,7 @@ export async function enrichStopBatch(stops, tourContext = {}, { mode = 'full', 
       try {
         contents = parseBatchResponse(await callJson(prompt, { useWeb: true }), stops);
       } catch (e) {
+        if (isStoryBuildBlocked(e)) throw e;
         console.error('Batch enrich (web) failed:', e);
       }
       if (!contents.some(Boolean)) {
@@ -299,11 +301,13 @@ export async function enrichStopBatch(stops, tourContext = {}, { mode = 'full', 
         try {
           contents = parseBatchResponse(await callJson(prompt, { useWeb: false }), stops);
         } catch (e) {
+          if (isStoryBuildBlocked(e)) throw e;
           console.error('Batch enrich (no-web) failed:', e);
         }
       }
     }
   } catch (e) {
+    if (isStoryBuildBlocked(e)) throw e;
     console.error('Batch enrichment failed:', e);
     return none;
   }

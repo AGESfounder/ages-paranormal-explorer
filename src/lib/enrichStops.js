@@ -7,6 +7,7 @@ import { stripConclusionOpeners, BRAND_RULE_STOP, CONCLUSION_PHRASE_RULE, STOP_C
 import { checkManifestationGate } from '@/hooks/useEnergyGate';
 import { estimateStopTime, estimateTourDuration } from '@/lib/estimateTimes';
 import { ENRICH_BATCH_SIZE, enrichStopBatch } from '@/lib/enrichBatch';
+import { isStoryBuildBlocked } from '@/lib/storyBuildErrors';
 
 const THIN_THRESHOLD = 600;
 
@@ -57,7 +58,7 @@ Output ONLY valid JSON. No markdown fences.`;
 
   try {
     const result = await callJson(prompt, { useWeb: false });
-    if (result && (result.historical_info || result.paranormal_info)) {
+    if (result && !isThinContent(result.historical_info) && !isThinContent(result.paranormal_info)) {
       return {
         historical_info: result.historical_info || generatedContent.historical_info,
         paranormal_info: result.paranormal_info || generatedContent.paranormal_info,
@@ -81,8 +82,7 @@ export function countThinStops(stops) {
       s.stop_type !== 'shuttle' &&
       (isThinContent(s.historical_info) ||
         isThinContent(s.paranormal_info) ||
-        !s.people ||
-        s.people.length === 0)
+        needsPeopleLookup(s))
   ).length;
 }
 
@@ -106,6 +106,7 @@ async function enrichStop(stop, tourContext = {}, options = {}) {
     force || isThinContent(stop.historical_info) || isThinContent(stop.paranormal_info);
   const updates = {};
   let generatedPeople = [];
+  let peopleLookupSucceeded = false;
 
   if (needsFull) {
     const isSingleSite = tourContext.category === 'landmark' || tourContext.category === 'ship' || tourContext.category === 'cold_spot';
@@ -151,15 +152,17 @@ Produce a JSON object with:
 ${BRAND_RULE_STOP}${CONCLUSION_PHRASE_RULE}${ADDRESS_RULE}
 Use real history and paranormal lore for this location. Output ONLY a valid JSON object. No markdown fences, no commentary.`;
     let data = null;
-    try { data = await callJson(prompt, { useWeb: true }); } catch (e) { console.error('Enrich (web) failed:', e); }
-    if (!data) { try { data = await callJson(prompt, { useWeb: false }); } catch (e) { console.error('Enrich (no-web) failed:', e); } }
+    try { data = await callJson(prompt, { useWeb: true }); } catch (e) { if (isStoryBuildBlocked(e)) throw e; console.error('Enrich (web) failed:', e); }
+    if (!data || isThinContent(data.historical_info) || isThinContent(data.paranormal_info)) {
+      try { data = await callJson(prompt, { useWeb: false }); } catch (e) { if (isStoryBuildBlocked(e)) throw e; console.error('Enrich (no-web) failed:', e); }
+    }
     if (data) {
       // Second-pass rewrite for single-site tours: remove general property
       // history and keep only stop-specific content. The LLM edits the
       // generated content — far more reliable than regex scrubbing.
       const rewritten = await rewriteForStopFocus(stop, data, tourContext);
-      if (rewritten.historical_info) updates.historical_info = stripConclusionOpeners(rewritten.historical_info, false);
-      if (rewritten.paranormal_info) updates.paranormal_info = stripConclusionOpeners(rewritten.paranormal_info, false);
+      if (rewritten.historical_info && (force || isThinContent(stop.historical_info))) updates.historical_info = stripConclusionOpeners(rewritten.historical_info, false);
+      if (rewritten.paranormal_info && (force || isThinContent(stop.paranormal_info))) updates.paranormal_info = stripConclusionOpeners(rewritten.paranormal_info, false);
       generatedPeople = (data.people || []).filter((p) => p.name && p.story);
       if (generatedPeople.length) updates.people = generatedPeople;
       // Recalculate investigation time based on actual content length
@@ -177,24 +180,25 @@ Paranormal information: ${stop.paranormal_info || ''}
 
 Return JSON with a "people" array, each item { name, story }. Output ONLY valid JSON. No markdown fences.`;
     let data = null;
-    try { data = await callJson(prompt, { useWeb: false }); } catch (e) { console.error('People extract failed:', e); }
-    if (data) {
-      generatedPeople = (data.people || []).filter((p) => p.name && p.story);
+    try { data = await callJson(prompt, { useWeb: false }); } catch (e) { if (isStoryBuildBlocked(e)) throw e; console.error('People extract failed:', e); }
+    if (Array.isArray(data?.people)) {
+      peopleLookupSucceeded = true;
+      generatedPeople = data.people.filter((p) => p.name && p.story);
       if (generatedPeople.length) updates.people = generatedPeople;
     }
   }
 
-  return { updates, generatedPeople };
+  return { updates, generatedPeople, peopleLookupSucceeded };
 }
 
 // Turn a batch result into TourStop updates. Mirrors the post-processing the
 // single-stop path applies: conclusion scrub on both text fields, people
 // filter, and a fresh investigation-time estimate.
-export function updatesFromContent(stop, content, mode) {
+export function updatesFromContent(stop, content, mode, { force = false } = {}) {
   const updates = {};
   if (mode === 'full') {
-    if (content.historical_info) updates.historical_info = stripConclusionOpeners(content.historical_info, false);
-    if (content.paranormal_info) updates.paranormal_info = stripConclusionOpeners(content.paranormal_info, false);
+    if (content.historical_info && (force || isThinContent(stop.historical_info))) updates.historical_info = stripConclusionOpeners(content.historical_info, false);
+    if (content.paranormal_info && (force || isThinContent(stop.paranormal_info))) updates.paranormal_info = stripConclusionOpeners(content.paranormal_info, false);
   }
   if (content.people && content.people.length) updates.people = content.people;
   if (updates.historical_info || updates.paranormal_info) {
@@ -223,112 +227,92 @@ function needsEnrichment(stop) {
 // discarded and those stops run one at a time instead, so a bad batch costs
 // extra calls but never bad content.
 async function runEnrichment(tour, stops, { force }, onProgress) {
-  const gate = await checkManifestationGate();
-  if (!gate.allowed) {
-    throw new Error(gate.message || 'Cannot enrich stops — plan or energy issue.');
-  }
-
-  const tourStops = (stops || []).filter(
-    (s) => s.stop_type !== 'parking' && s.stop_type !== 'shuttle'
-  );
-  const siblingNames = tourStops.map(s => s.name).filter(Boolean);
-  const tourContext = {
-    title: tour.title,
-    category: tour.tour_category,
-    introduction: tour.introduction,
-  };
-
   const enrichedStops = [...stops];
-  // Indices of the stops that actually need work, in tour order.
-  const targets = [];
-  enrichedStops.forEach((s, i) => {
-    if (s.stop_type === 'parking' || s.stop_type === 'shuttle') return;
-    if (force || needsEnrichment(s)) targets.push(i);
-  });
+  const tourStops = stops.filter(s => s.stop_type !== 'parking' && s.stop_type !== 'shuttle');
+  const siblingNames = tourStops.map(s => s.name).filter(Boolean);
+  const tourContext = { title: tour.title, category: tour.tour_category, introduction: tour.introduction };
+  // Finish unwritten stories before spending energy on people-only lookups.
+  const targets = stops.map((s, i) => ({ s, i }))
+    .filter(({ s }) => s.stop_type !== 'parking' && s.stop_type !== 'shuttle' && (force || needsEnrichment(s)))
+    .sort((a, b) => Number(workMode(b.s, force) === 'full') - Number(workMode(a.s, force) === 'full'))
+    .map(({ i }) => i);
   const total = targets.length;
   let completed = 0;
   let energySpent = 0;
+  let error = null;
+  const failedStops = [];
+  const report = (label, savedStop) => onProgress?.(completed, total, label, {
+    stop: savedStop, failed: failedStops.length,
+  });
+  if (!total) return { enrichedStops, energySpent, completed, total, failedStops, error };
+  report('Preparing unfinished stops');
+  const gate = await checkManifestationGate();
+  if (!gate.allowed) throw Object.assign(new Error(gate.message || 'Cannot build stop stories right now.'), { reason: gate.reason });
 
-  for (let p = 0; p < targets.length; p += ENRICH_BATCH_SIZE) {
+  work: for (let p = 0; p < targets.length; p += ENRICH_BATCH_SIZE) {
     const batchIndices = targets.slice(p, p + ENRICH_BATCH_SIZE);
     const batchStops = batchIndices.map(i => enrichedStops[i]);
     const modes = batchStops.map(s => workMode(s, force));
-    // Batch only a full group that needs the same kind of work; a mixed or
-    // short group takes the single-stop path below.
-    const batchable = batchStops.length === ENRICH_BATCH_SIZE && modes.every(m => m === modes[0]);
     const batchNames = batchStops.map(s => s.name);
-
+    const batchable = batchStops.length === ENRICH_BATCH_SIZE && modes.every(m => m === modes[0]);
+    report(batchNames.join(' · '));
     let batchResults = null;
     if (batchable) {
       try {
-        batchResults = await enrichStopBatch(
-          batchStops,
+        batchResults = await enrichStopBatch(batchStops,
           { ...tourContext, siblingStopNames: siblingNames.filter(n => !batchNames.includes(n)) },
-          { mode: modes[0], force }
-        );
+          { mode: modes[0], force });
       } catch (e) {
+        if (isStoryBuildBlocked(e)) { error = e; break; }
         console.error('Batched enrichment failed:', e);
       }
     }
-
     let produced = false;
     for (let k = 0; k < batchStops.length; k++) {
       const s = batchStops[k];
       const i = batchIndices[k];
-      let updates = {};
-      const content = batchResults ? batchResults[k] : null;
-
-      if (content) {
-        updates = updatesFromContent(s, content, modes[k]);
-      } else {
-        // Not batchable, or the batch failed the cross-check — run this one alone.
-        try {
-          const siblingStopNames = siblingNames.filter(n => n !== s.name);
-          const single = await enrichStop(s, { ...tourContext, siblingStopNames }, { force });
+      report(s.name);
+      try {
+        const content = batchResults?.[k];
+        let updates = content ? updatesFromContent(s, content, modes[k], { force }) : null;
+        let peopleLookupSucceeded = Boolean(content);
+        const stillThin = candidate => isThinContent(candidate.historical_info) || isThinContent(candidate.paranormal_info);
+        if (!updates || (modes[k] === 'full' && stillThin({ ...s, ...updates }))) {
+          const single = await enrichStop(s, { ...tourContext, siblingStopNames: siblingNames.filter(n => n !== s.name) }, { force });
           updates = single.updates;
-        } catch (e) {
-          console.error(`Enrichment failed for ${s.name}:`, e);
+          peopleLookupSucceeded = single.peopleLookupSucceeded;
         }
-      }
-
-      // Three strikes: a stop with full write-ups where nobody was found counts
-      // one attempt, so it stops being asked about after three openings.
-      if (modes[k] === 'people' && !(updates.people && updates.people.length)) {
-        updates.people_lookup_attempts = (s.people_lookup_attempts || 0) + 1;
-      }
-
-      if (Object.keys(updates).length > 0) {
-        try {
-          await base44.entities.TourStop.update(s.id, updates);
-        } catch (e) {
-          // Still use the enriched data for the offline save even if DB persist failed
-          console.error(`Failed to persist enrichment for ${s.name}:`, e);
+        if (modes[k] === 'full' && stillThin({ ...s, ...updates })) {
+          throw new Error('A complete history and paranormal account was not returned. This stop still needs its story build.');
         }
+        if (modes[k] === 'people' && !(updates.people?.length)) {
+          if (!peopleLookupSucceeded) throw new Error('The notable-people lookup did not finish.');
+          updates.people_lookup_attempts = (s.people_lookup_attempts || 0) + 1;
+        }
+        // Only an acknowledged save is progress. Failed saves leave the original
+        // record in the result, so it cannot be stamped or displayed as finished.
+        await base44.entities.TourStop.update(s.id, updates);
         enrichedStops[i] = { ...s, ...updates };
+        completed++;
         produced = true;
+        report(s.name, enrichedStops[i]);
+      } catch (e) {
+        failedStops.push({ id: s.id, name: s.name, message: e.message });
+        report(s.name);
+        if (isStoryBuildBlocked(e)) { error = e; break work; }
+        console.error(`Story build failed for ${s.name}:`, e);
       }
-
-      completed++;
-      if (onProgress) onProgress(completed, total, s.name || `Stop ${s.stop_number}`);
     }
-
-    // One unit covers the whole batch, so the user pays per pair of stops.
-    if (produced) {
-      energySpent++; // Provider calls settle their energy inside the server operation.
+    if (produced) energySpent++; // Provider operations settle their own charges.
+  }
+  if (completed) {
+    const newDuration = estimateTourDuration(enrichedStops, tour.tour_type);
+    if (newDuration) {
+      try { await base44.entities.Tour.update(tour.id, { estimated_duration: newDuration }); }
+      catch (e) { console.error('Failed to update tour duration:', e); }
     }
   }
-
-  // Recalculate tour duration based on updated stop times
-  const newDuration = estimateTourDuration(enrichedStops, tour.tour_type);
-  if (newDuration) {
-    try {
-      await base44.entities.Tour.update(tour.id, { estimated_duration: newDuration });
-    } catch (e) {
-      console.error('Failed to update tour duration:', e);
-    }
-  }
-
-  return { enrichedStops, energySpent };
+  return { enrichedStops, energySpent, completed, total, failedStops, error };
 }
 
 // Enrich all thin stops in a tour. Persists enriched content to the database

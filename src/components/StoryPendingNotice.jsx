@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { isStoryPending } from '@/lib/stopContent';
 
 export default function StoryPendingNotice({ stop, canBuild }) {
-  if (!isStoryPending(stop)) return null;
+  if (canBuild !== false || !isStoryPending(stop)) return null;
   return (
     <details className="text-xs text-muted-foreground">
       <summary className="min-h-[44px] cursor-pointer py-3 text-[11px] text-purple-300/85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">About this story</summary>

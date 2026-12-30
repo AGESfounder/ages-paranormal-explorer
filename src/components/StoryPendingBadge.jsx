@@ -1,8 +1,8 @@
 import React from 'react';
 import { isStoryPending } from '@/lib/stopContent';
 
-export default function StoryPendingBadge({ stop, className = '' }) {
-  if (!isStoryPending(stop)) return null;
+export default function StoryPendingBadge({ stop, canBuild = false, className = '' }) {
+  if (canBuild !== false || !isStoryPending(stop)) return null;
   return (
     <span
       title="Summary available; expanded story details have not been added yet."

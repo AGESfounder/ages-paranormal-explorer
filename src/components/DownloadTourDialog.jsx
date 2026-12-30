@@ -79,6 +79,9 @@ export default function DownloadTourDialog({ tour, stops, open, onClose, onDownl
         const result = await enrichTourStops(tour, stops, (completed, total, label) => {
           setProgress({ completed, total, label: `Enriching: ${label}` });
         });
+        if (result.error || result.failedStops.length) {
+          throw result.error || new Error('Some stop stories could not be saved. Resume the story build before downloading the full tour.');
+        }
         stopsToSave = result.enrichedStops;
       }
 

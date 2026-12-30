@@ -132,19 +132,29 @@ export async function checkManifestationGate() {
     const user = await withAppleLedger(await base44.auth.me());
     if (!user) return { allowed: false, reason: 'auth', message: 'Sign in to generate detailed stop content.' };
     if (user?.role === 'admin') return { allowed: true, reason: null };
-    if (!isPaidAccess(user)) {
+    const verified = user.server_entitlement;
+    if (verified?.ledger_unavailable) {
+      return { allowed: false, reason: 'network', message: 'Could not verify generation access. Check your connection and try again.' };
+    }
+    if (!canGenerate(user)) {
       return {
         allowed: false,
         reason: 'plan',
-        message: 'Detailed stop generation requires an Investigator plan or higher.',
+        message: 'Detailed stop generation requires Explorer or higher.',
       };
     }
-    const { manifestation } = getSpendableEnergy(user);
+    // Use the server's current balance, not an auth.me() mirror read before
+    // get-entitlement finished synchronizing a purchase or monthly refill.
+    const manifestation = verified?.energy
+      ? (verified.monthly_pools?.generic ? verified.energy.manifestation || 0 : 0)
+        + (verified.monthly_pools?.google ? verified.energy.google_manifestation || 0 : 0)
+        + (verified.energy.aura_manifestation || 0)
+      : getSpendableEnergy(user).manifestation;
     if (manifestation <= 0) {
       return {
         allowed: false,
         reason: 'energy',
-        message: 'You are out of manifestation energy. Earn more with a rewarded ad or wait for your monthly refill.',
+        message: 'You are out of manifestation energy. Get more energy or wait for your monthly refill to finish the story build.',
       };
     }
     return { allowed: true, reason: null };

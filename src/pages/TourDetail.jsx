@@ -48,7 +48,9 @@ import { addStopByName } from '@/lib/addTourStops';
 import { parkingDisplay } from '@/lib/parkingLabel';
 import tourRouteGeometry from '@/lib/tourRouteGeometry';
 import readTourSnapshot from '@/lib/readTourSnapshot';
-import upgradeTourContent, { needsFullContent } from '@/lib/upgradeTourContent';
+import useTourStoryBuild from '@/hooks/useTourStoryBuild';
+import StoryBuildProgress from '@/components/StoryBuildProgress';
+import { mergeSavedStories } from '@/lib/stopContent';
 import { canGenerate } from '@/lib/access';
 import TourBuildPrompt from '@/components/TourBuildPrompt';
 import RepairTourAction from '@/components/RepairTourAction';
@@ -86,9 +88,6 @@ export default function TourDetail() {
   const [parkingSaving, setParkingSaving] = useState(false);
   const [travelMode, setTravelMode] = useState('mixed');
   const [isOfflineCached, setIsOfflineCached] = useState(false);
-  // Progress of the tour-wide content fill (see the effect below).
-  const [contentFill, setContentFill] = useState(null);
-  const contentFillRef = useRef(null);
 
   const [amenities, setAmenities] = useState([]);
   const [amenitySheetOpen, setAmenitySheetOpen] = useState(false);
@@ -111,6 +110,11 @@ export default function TourDetail() {
   };
   const { isSpeaking, isGenerating, narrate: rawNarrate } = useGhostVoice();
   const { gateNarration, showUpgrade, setShowUpgrade, gateReason, setGateReason, user, isPaid } = useEnergyGate();
+  const { status: storyBuild, retry: retryStoryBuild } = useTourStoryBuild({
+    tour, stops, user,
+    ready: !loading && tour?.id === tourId && !generatingStops && !addingStop,
+    onSaved: saved => setStops(current => mergeSavedStories(current, saved)),
+  });
   const { mode: narrationMode, setMode: setNarrationMode } = useNarrationMode(user);
   const canEnhance = canUseEnhanced(user);
   const { requestAccess: requestNarrationAccess, adGateElement: narrationAdGateEl } = useObserverNarrationGate(user);
@@ -250,28 +254,7 @@ export default function TourDetail() {
       .catch(e => console.error('Route order repair failed:', e));
   }, [loading, tour, stops]);
 
-  // Every stop gets its full write-up when the TOUR is opened, not only when
-  // that one stop happens to be opened on its own, so a tour can no longer sit
-  // at build-summary length with a short stop nobody fixes. Runs once per tour
-  // per visit — including on a validated tour, because a short write-up is not
-  // approved content — and the plan/energy gate inside decides whether it may
-  // run at all. Only stops still at summary length are touched.
-  useEffect(() => {
-    if (loading || !tour || !stops.length) return;
-    // Only a tier allowed to run AI fills stop write-ups. Every other tier reads
-    // the tour as it stands: no request is made and no upsell is raised on open.
-    if (!canGenerate(user)) return;
-    if (contentFillRef.current === tour.id) return;
-    contentFillRef.current = tour.id;
-    if (!stops.some(needsFullContent)) return;
-    setContentFill({ completed: 0, total: 0 });
-    upgradeTourContent(tour, stops, (completed, total) => setContentFill({ completed, total }))
-      .then(result => {
-        if (result?.stops) setStops(result.stops);
-      })
-      .catch(e => console.error('Content fill skipped:', e))
-      .finally(() => setContentFill(null));
-  }, [loading, tour, stops, user]);
+
 
   useEffect(() => {
     if (loading || loadError || tour) return;
@@ -788,13 +771,7 @@ export default function TourDetail() {
         </div>
 
         <TourBuildStatus status={tour.build_status} />
-        {contentFill && (
-          <div className="p-3 rounded-xl border border-primary/20 bg-primary/5">
-            <p className="text-[10px] text-muted-foreground italic animate-glow-pulse">
-              Be Patient: Writing full detail for every stop…{contentFill.total ? ` ${contentFill.completed} of ${contentFill.total}` : ''}
-            </p>
-          </div>
-        )}
+        <StoryBuildProgress status={storyBuild} onRetry={retryStoryBuild} />
         <TourAddressCorrection
           tour={tour}
           stops={stops}
@@ -942,6 +919,7 @@ export default function TourDetail() {
                           <TourStopRow
                             key={stop.id}
                             stop={stop}
+                            canBuild={user ? canGenerate(user) : null}
                             provided={provided}
                             isDragging={snapshot.isDragging}
                             onNavigate={() => navigate(`/stop/${stop.id}`)}

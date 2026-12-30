@@ -30,7 +30,7 @@ async function invoke(user, kind, input, expectJson) {
       throw Object.assign(new Error(message), {reason, status});
     }
   }
-  throw new Error('This operation is still pending. Retry to retrieve the same result without another charge.');
+  throw Object.assign(new Error('This operation is still pending. Resume to retrieve the same result without another charge.'), { reason: 'operation_pending' });
 }
 async function singleFlight(kind, input, expectJson = false) {
   const user = await base44.auth.me();

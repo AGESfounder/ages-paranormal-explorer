@@ -11,12 +11,13 @@ import StopComments from '../components/StopComments';
 import HighlightPeople from '../components/HighlightPeople';
 import PersonStoryDialog from '../components/PersonStoryDialog';
 import { base44 } from '@/api/base44Client';
-import { callJson } from '@/lib/llmJson';
+import useTourStoryBuild from '@/hooks/useTourStoryBuild';
+import StoryBuildProgress from '@/components/StoryBuildProgress';
 import { getOfflineStop, getOfflineTour } from '@/lib/offlineTours';
 import { getOfflineAudio } from '@/lib/offlineAudio';
 import BePatient from '@/components/BePatient';
 import AdGate from '@/components/AdGate';
-import { useEnergyGate, checkManifestationGate } from '@/hooks/useEnergyGate';
+import { useEnergyGate } from '@/hooks/useEnergyGate';
 import { canGenerate } from '@/lib/access';
 import UpgradePrompt from '@/components/UpgradePrompt';
 import EnergyCostBadge from '@/components/EnergyCostBadge';
@@ -30,8 +31,7 @@ import EvidenceMedia from '@/components/EvidenceMedia';
 import { invalidateSignedMedia } from '@/hooks/useSignedMedia';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
-import { stripConclusionOpeners, CONCLUSION_PHRASE_RULE, BRAND_RULE_STOP, STOP_CONTENT_VERSION, ADDRESS_RULE, needsPeopleLookup } from '@/lib/stopContent';
-import { rewriteForStopFocus } from '@/lib/enrichStops';
+import { stripConclusionOpeners, mergeSavedStories } from '@/lib/stopContent';
 import { stripUrlsForNarration } from '@/lib/urlText';
 import NarrationToggle from '@/components/NarrationToggle';
 import { useNarrationMode } from '@/hooks/useNarrationMode';
@@ -48,7 +48,6 @@ import ParkingChangeDialog from '@/components/ParkingChangeDialog';
 import StoryPendingBadge from '@/components/StoryPendingBadge';
 import StoryPendingNotice from '@/components/StoryPendingNotice';
 
-const isThinContent = (s) => !s || s.trim().length < 600;
 
 const suggestionIcons = {
   'EVP Session': Radio,
@@ -67,8 +66,6 @@ export default function StopDetail() {
   const [loading, setLoading] = useState(true);
   const [showAccessInfo, setShowAccessInfo] = useState(false);
   const [people, setPeople] = useState([]);
-  const [peopleLoading, setPeopleLoading] = useState(false);
-  const [enrichStatus, setEnrichStatus] = useState(null); // null | { state, reason?, message? }
   const [selectedPerson, setSelectedPerson] = useState(null);
   const { isSpeaking, isGenerating, narrate: rawNarrate, stop: stopNarration } = useGhostVoice();
   const { gateNarration, showUpgrade, setShowUpgrade, gateReason, setGateReason, user, isPaid } = useEnergyGate();
@@ -82,6 +79,16 @@ export default function StopDetail() {
   const [addingShuttle, setAddingShuttle] = useState(false);
   const [showPhotoViewer, setShowPhotoViewer] = useState(false);
   const [tour, setTour] = useState(null);
+  const { status: storyBuild, retry: retryStoryBuild } = useTourStoryBuild({
+    tour, stops: allStops, user, focusStopId: stopId,
+    ready: !loading && stop?.id === stopId && tour?.id === stop?.tour_id,
+    onSaved: saved => {
+      setAllStops(current => mergeSavedStories(current, saved));
+      setStop(current => current ? mergeSavedStories([current], saved)[0] : current);
+      const currentStory = saved.find(item => item.id === stopId);
+      if (currentStory) setPeople(currentStory.people || []);
+    },
+  });
   // A parking spot just marked or dragged, waiting on the lot's details: the
   // move and the re-ordered route land together when they're confirmed.
   const [parkingMove, setParkingMove] = useState(null);
@@ -129,154 +136,7 @@ export default function StopDetail() {
   const displayParanormalInfo = condensed.paranormal_info || truncateText(stop?.paranormal_info, narrationLength);
   const displayHistoricalInfo = condensed.historical_info || truncateText(stop?.historical_info, narrationLength);
 
-  // Lazily enrich a stop the first time it is viewed. Tour creation stores only
-  // lightweight summaries, so the full rich historical/paranormal detail and
-  // notable people are generated here per-stop (small, reliable calls) and
-  // persisted. Stops that already have rich content only get people filled in.
-  const ensureRichContent = async (currentStop, tourContext = {}) => {
-    // Only a tier allowed to run AI fills a stop in. Everyone else reads the
-    // stop as it stands, with no request made on their behalf.
-    if (!canGenerate(user)) return;
-    const needsFull = isThinContent(currentStop.historical_info) || isThinContent(currentStop.paranormal_info);
-    // A complete stop whose people are already saved (or whose people lookup is
-    // out of strikes) needs nothing, so it is never gated and shows no notice.
-    if (!needsFull && !needsPeopleLookup(currentStop)) return;
-    const gate = await checkManifestationGate();
-    if (!gate.allowed) {
-      setEnrichStatus({
-        state: 'blocked',
-        reason: gate.reason,
-        message: gate.message || (
-          gate.reason === 'energy'
-            ? 'Out of manifestation energy — detailed content could not be generated.'
-            : gate.reason === 'network'
-              ? 'Could not verify access. Check your connection and reopen this stop.'
-              : gate.reason === 'auth'
-                ? 'Sign in to generate detailed stop content.'
-                : 'Detailed stop generation requires a paid plan.'
-        ),
-      });
-      // Opening a stop is not a request to generate: report the state, never a
-      // modal. The status block carries the route to the upgrade prompt.
-      return;
-    }
-    setPeopleLoading(true);
-    setEnrichStatus({ state: 'loading', message: 'Generating detailed stop content…' });
-    try {
-      let updates = {};
-      let generatedPeople = [];
-      if (needsFull) {
-        const isSingleSite = tourContext.category === 'landmark' || tourContext.category === 'ship' || tourContext.category === 'cold_spot';
-        const tourIntroText = tourContext.introduction
-          ? `\nTOUR INTRODUCTION (already covers the general property history — DO NOT repeat this information in this stop):\n${tourContext.introduction.slice(0, 1500)}\n`
-          : '';
-        const siblingText = tourContext.siblingStopNames && tourContext.siblingStopNames.length > 0
-          ? `\nOTHER STOPS ON THIS TOUR (for context — this stop is one of several areas within the same location; focus on THIS stop, do not repeat their content):\n${tourContext.siblingStopNames.map(n => `- ${n}`).join('\n')}\n`
-          : '';
-        const stopFocusRule = isSingleSite
-          ? `\nSTOP-FOCUS RULE — FOLLOW EXACTLY (CRITICAL — THE MOST IMPORTANT RULE IN THIS PROMPT):
-This is a single-property tour where all stops are rooms, areas, or sections within ONE location ("${tourContext.title || ''}"). The general property history — construction date, founder's name, the building's overall significance, Civil War context, the property's timeline — was already covered in the tour introduction above. DO NOT repeat ANY of it here. Every paragraph must be about THIS specific stop, not the building as a whole.
 
-FIRST SENTENCE RULE: Your very first sentence MUST be about THIS specific stop ("${currentStop.name}"), not the property. Do NOT begin with the property name, construction date, founder, or address.
-BAD first sentences (NEVER WRITE THESE): "The [Property Name] was constructed in [year]...", "Originally built by [Founder]...", "The [Property], established in [year]...", "The [Property], located at [address], was originally...", "The [Property] stands as a testament to..."
-GOOD first sentences: "This room served as...", "Within these walls...", "This area was used for...", "The [stop name] witnessed...", "This specific corridor held..."
-
-Focus EXCLUSIVELY on what is unique to THIS specific stop — the specific room, area, or section named "${currentStop.name}". What happened HERE, in this room? Who occupied THIS specific space? What was THIS area used for? What paranormal activity occurs in THIS exact spot? If a sentence is about the property in general (not this specific room/area), DELETE it.
-
-SELF-CHECK before returning: Re-read your historical_info. If any sentence could be moved to a different stop on this tour unchanged (because it's about the general property, not this specific room), DELETE that sentence and replace it with something specific to THIS stop. If any sentence starts with the property name or construction date, DELETE it and start with something about THIS stop.
-`
-          : '';
-        const singleSiteHistRule = ' — events that occurred in this specific room/area/section, not the property as a whole. Who used THIS room? What was THIS area for? What specific events happened HERE';
-        const multiSiteHistRule = " — construction dates and architecture, major historical events that occurred there, notable figures who lived/worked/visited/died there, scandals/murders/tragedies, and the area's significance over time";
-        const histRule = isSingleSite ? singleSiteHistRule : multiSiteHistRule;
-        const paraRuleSuffix = isSingleSite ? ' — all SPECIFIC TO THIS STOP, not the property in general' : '';
-        const prompt = `Generate rich, detailed content for a single paranormal investigation stop.
-
-Tour: ${tourContext.title || ''}
-Stop name: ${currentStop.name}
-Address: ${currentStop.address || ''}
-Existing notes: ${(currentStop.historical_info || '')} ${(currentStop.paranormal_info || '')}${tourIntroText}${siblingText}${stopFocusRule}
-This is a stop on a paranormal tour — do NOT include any conclusion, wrap-up, or ending statements. The tour has a dedicated Conclusion field for all closing remarks.
-
-Produce a JSON object with:
-- historical_info: 3-4 DETAILED paragraphs covering the history SPECIFIC TO THIS STOP${histRule}. Include specific dates, full names, and documented events. Do not merely mention people — explain who they were, what happened to them, and why it matters. Every paragraph must be about THIS stop, not the property as a whole.
-- paranormal_info: 3-4 DETAILED paragraphs covering specific ghost sightings (with dates and eyewitness names when known), EVP recordings and their content, apparition descriptions (clothing, behavior, exact location), shadow figures, cold spots, poltergeist activity, residual vs intelligent hauntings, and local folklore${paraRuleSuffix}. Include investigator testimonies and well-known paranormal events. Tell full ghost stories, not just names. Every paragraph must be about paranormal activity in THIS specific stop, not the property in general.
-- people: array of { name, story }. Include EVERY notable person mentioned in historical_info or paranormal_info. "name" MUST appear verbatim (same spelling/casing) in the text so it can be highlighted. "story": 4-6 detailed sentences — who they were, their role, fate (how they died if relevant), and their paranormal connection (sightings, apparitions, EVPs, phenomena).
-${BRAND_RULE_STOP}${CONCLUSION_PHRASE_RULE}${ADDRESS_RULE}
-Use real history and paranormal lore for this location. Output ONLY a valid JSON object. No markdown fences, no commentary.`;
-        let data = null;
-        try { data = await callJson(prompt, { useWeb: true }); } catch (e) { console.error('Enrich (web) failed:', e); }
-        if (!data) { try { data = await callJson(prompt, { useWeb: false }); } catch (e) { console.error('Enrich (no-web) failed:', e); } }
-        if (data) {
-          // Second-pass rewrite for single-site tours: remove general property
-          // history and keep only stop-specific content.
-          const rewritten = await rewriteForStopFocus(currentStop, data, tourContext);
-          if (rewritten.historical_info) updates.historical_info = stripConclusionOpeners(rewritten.historical_info, false);
-          if (rewritten.paranormal_info) updates.paranormal_info = stripConclusionOpeners(rewritten.paranormal_info, false);
-          generatedPeople = (data.people || []).filter(p => p.name && p.story);
-          if (generatedPeople.length) updates.people = generatedPeople;
-        }
-      } else {
-        const prompt = `For the paranormal tour stop "${currentStop.name}", identify EVERY notable person mentioned in the historical and paranormal information. For each person, write a detailed account (4-6 sentences) of who they were, their role, what happened to them (including how they died if relevant), and their paranormal connection — the ghost stories, sightings, apparitions, EVPs, and phenomena associated with them. Only include people actually mentioned in the text. Each person's "name" MUST match exactly how they appear in the text so it can be highlighted.
-
-Stop name: ${currentStop.name}
-Historical information: ${currentStop.historical_info || ''}
-Paranormal information: ${currentStop.paranormal_info || ''}
-
-Return JSON with a "people" array, each item { name, story }. Output ONLY valid JSON. No markdown fences.`;
-        let data = null;
-        try { data = await callJson(prompt, { useWeb: false }); } catch (e) { console.error('People extract failed:', e); }
-        if (data) {
-          generatedPeople = (data.people || []).filter(p => p.name && p.story);
-          if (generatedPeople.length) updates.people = generatedPeople;
-        }
-        // Nobody found: count the strike, so a stop with no documented figures
-        // stops being asked about after three openings.
-        if (!generatedPeople.length) {
-          updates.people_lookup_attempts = (currentStop.people_lookup_attempts || 0) + 1;
-        }
-      }
-      if (Object.keys(updates).length) {
-        try {
-          await base44.entities.TourStop.update(currentStop.id, updates);
-          try {
-            const refreshed = await base44.entities.TourStop.filter({ id: currentStop.id });
-            if (refreshed?.[0]) {
-              setStop(refreshed[0]);
-              setPeople(refreshed[0].people || generatedPeople);
-            } else {
-              setStop(prev => ({ ...prev, ...updates }));
-              if (generatedPeople.length) setPeople(generatedPeople);
-            }
-          } catch {
-            setStop(prev => ({ ...prev, ...updates }));
-            if (generatedPeople.length) setPeople(generatedPeople);
-          }
-          setEnrichStatus({ state: 'ready' });
-        } catch (e) {
-          setStop(prev => ({ ...prev, ...updates }));
-          if (generatedPeople.length) setPeople(generatedPeople);
-          setEnrichStatus({
-            state: 'error',
-            message: 'Detailed content was generated but could not be saved. Check your connection and reopen this stop.',
-          });
-        }
-      } else {
-        setEnrichStatus({
-          state: needsFull ? 'error' : 'ready',
-          message: needsFull
-            ? 'Detailed content could not be generated right now. Check your connection and try reopening this stop.'
-            : undefined,
-        });
-      }
-    } catch (e) {
-      setEnrichStatus({
-        state: 'error',
-        message: e?.message || 'Detailed content generation failed. Check your connection and try again.',
-      });
-    }
-    setPeopleLoading(false);
-  };
 
   useEffect(() => {
     loadStop();
@@ -285,7 +145,6 @@ Return JSON with a "people" array, each item { name, story }. Output ONLY valid 
 
   const loadStop = async () => {
     setLoading(true);
-    setEnrichStatus(null);
     try {
       const results = await base44.entities.TourStop.filter({ id: stopId });
       if (results.length > 0) {
@@ -316,20 +175,8 @@ Return JSON with a "people" array, each item { name, story }. Output ONLY valid 
         // Determine if this is the first tour stop (for enrichment context)
         const minStopNum = tourSiblings.length > 0 ? Math.min(...tourSiblings.map(s => s.stop_number || 0)) : 0;
         const stopIsFirst = currentStop.stop_type !== 'parking' && currentStop.stop_type !== 'shuttle' && (currentStop.stop_number || 0) === minStopNum;
-        // A thin stop fills in whether or not the tour is human-validated: a
-        // short write-up is not approved content worth protecting, and leaving
-        // validated tours unbuilt kept the flag on them forever. Complete stops
-        // still return untouched inside ensureRichContent.
-        if (currentStop.stop_type !== 'parking' && currentStop.stop_type !== 'shuttle' && (isThinContent(currentStop.historical_info) || isThinContent(currentStop.paranormal_info) || !currentStop.people || currentStop.people.length === 0)) {
-          const siblingNames = tourSiblings.filter(s => s.id !== currentStop.id).map(s => s.name).filter(Boolean);
-          ensureRichContent(currentStop, {
-            title: tourData?.title,
-            category: tourData?.tour_category,
-            introduction: tourData?.introduction,
-            siblingStopNames: siblingNames,
-            isFirstStop: stopIsFirst,
-          });
-        }
+        // The shared story-build hook waits for both the tour and access to
+        // finish loading, then fills every unfinished stop for eligible users.
         try {
           await base44.auth.updateMe({
             last_tour_id: currentStop.tour_id,
@@ -659,6 +506,7 @@ Return JSON with a "people" array, each item { name, story }. Output ONLY valid 
           onBack={() => navigate(`/tour/${stop.tour_id}`)}
         />
         <div className="px-4 pb-28 space-y-4 pt-3">
+          <StoryBuildProgress status={storyBuild} onRetry={retryStoryBuild} />
           <div className={`p-4 rounded-xl border space-y-3 ${isShuttle ? 'border-green-500/20 bg-green-500/5' : 'border-amber-500/20 bg-amber-500/5'}`}>
             <div className="flex items-center gap-2">
               <div className={`flex items-center justify-center w-8 h-8 rounded-lg border shrink-0 ${isShuttle ? 'bg-green-500/20 border-green-500/40' : 'bg-amber-500/20 border-amber-500/40'}`}>
@@ -804,7 +652,7 @@ Return JSON with a "people" array, each item { name, story }. Output ONLY valid 
       <SectionHeader
         title={`Stop ${stop.stop_number}`}
         subtitle={stop.name}
-        badge={<StoryPendingBadge stop={stop} />}
+        badge={<StoryPendingBadge stop={stop} canBuild={user ? canGenerate(user) : null} />}
         showBack
         onBack={() => navigate(`/tour/${stop.tour_id}`)}
         rightAction={
@@ -905,30 +753,7 @@ Return JSON with a "people" array, each item { name, story }. Output ONLY valid 
           <p className="text-[10px] text-amber-400/70 text-center">Admin: drag the map marker to adjust the exact location</p>
         )}
 
-        {enrichStatus?.state === 'blocked' && (
-          <div className="p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 space-y-2">
-            <p className="text-xs text-amber-200">{enrichStatus.message}</p>
-            {(enrichStatus.reason === 'plan' || enrichStatus.reason === 'energy') && (
-              <button
-                type="button"
-                onClick={() => { setGateReason(enrichStatus.reason); setShowUpgrade(true); }}
-                className="text-[11px] font-heading uppercase tracking-wider text-primary underline-offset-2 hover:underline"
-              >
-                {enrichStatus.reason === 'energy' ? 'Get More Energy' : 'See Plans'}
-              </button>
-            )}
-          </div>
-        )}
-        {enrichStatus?.state === 'error' && (
-          <div className="p-3 rounded-xl border border-red-500/30 bg-red-500/10">
-            <p className="text-xs text-red-300">{enrichStatus.message}</p>
-          </div>
-        )}
-        {enrichStatus?.state === 'loading' && !peopleLoading && (
-          <div className="p-3 rounded-xl border border-primary/20 bg-primary/5">
-            <p className="text-[10px] text-muted-foreground italic animate-glow-pulse">Be Patient: {enrichStatus.message || 'Generating detailed stop content…'}</p>
-          </div>
-        )}
+        <StoryBuildProgress status={storyBuild} onRetry={retryStoryBuild} />
 
         {stop.narration_text && (
           <div className="relative rounded-lg border border-primary/20 overflow-hidden">
@@ -990,10 +815,7 @@ Return JSON with a "people" array, each item { name, story }. Output ONLY valid 
                     onPerson={(p) => setSelectedPerson(p)}
                   />
                 </p>
-                {peopleLoading && (
-                  <p className="text-[10px] text-muted-foreground mt-2 italic animate-glow-pulse">Be Patient: {isThinContent(stop.paranormal_info) ? 'Loading detailed findings…' : 'Extracting notable figures…'}</p>
-                )}
-                {people.length > 0 && !peopleLoading && (
+                {people.length > 0 && (
                   <p className="text-[10px] text-sky-400/70 mt-2">Tap a highlighted name to reveal their story.</p>
                 )}
               </div>
@@ -1008,9 +830,7 @@ Return JSON with a "people" array, each item { name, story }. Output ONLY valid 
                 </button>
               </div>
               <p className="text-log text-sm text-foreground/80 leading-relaxed whitespace-pre-line"><LinkifiedText text={displayHistoricalInfo} /></p>
-              {peopleLoading && isThinContent(stop.historical_info) && (
-                <p className="text-[10px] text-muted-foreground mt-2 italic animate-glow-pulse">Be Patient: Loading detailed history…</p>
-              )}
+
             </div>
           </TabsContent>
           <TabsContent value="investigate" className="mt-3">
@@ -1041,7 +861,7 @@ Return JSON with a "people" array, each item { name, story }. Output ONLY valid 
           </TabsContent>
         </Tabs>
 
-        <StoryPendingNotice stop={stop} canBuild={canGenerate(user)} />
+        <StoryPendingNotice stop={stop} canBuild={user ? canGenerate(user) : null} />
         <StopComments stopId={stopId} tourId={stop.tour_id} />
 
         <div className="flex items-center gap-2">
