@@ -21,7 +21,16 @@ async function replay(base44, row, hash) {
   const {signed_url} = await base44.asServiceRole.integrations.Core.CreateFileSignedUrl({file_uri: row.result_uri, expires_in: 300});
   const response = await fetch(signed_url, {signal: AbortSignal.timeout(20000)});
   if (!response.ok) throw aiError('result_temporarily_unavailable', 503);
-  return {result: await response.json(), duplicate: true, cost: row.cost};
+  return {result: await playableNarration(base44, await response.json()), duplicate: true, cost: row.cost};
+}
+
+// Narration audio is stored privately as a file_uri. Every response (fresh or
+// replayed) turns that into a short-lived signed link, so a stored result never
+// carries a link that has already expired.
+async function playableNarration(base44, result) {
+  if (typeof result?.file_uri !== 'string') return result;
+  const {signed_url} = await base44.asServiceRole.integrations.Core.CreateFileSignedUrl({file_uri: result.file_uri, expires_in: 3600});
+  return {url: signed_url};
 }
 
 export async function executePaidAi(base44, user, entitlement, request, requestId, hash) {
@@ -77,7 +86,10 @@ export async function executePaidAi(base44, user, entitlement, request, requestI
     else if (narrationEngine(request.input.voice) === 'classic') result = await core.GenerateSpeech(request.input);
     else result = await synthesizeNarration(base44, request.input);
     if (request.kind === 'narration') {
-      if (typeof result?.url !== 'string' || !result.url.startsWith('https://')) throw aiError('invalid_ai_result', 502);
+      // Classic voices answer with a URL; gateway voices with a private file.
+      const hasUrl = typeof result?.url === 'string' && result.url.startsWith('https://');
+      const hasFile = typeof result?.file_uri === 'string';
+      if (!hasUrl && !hasFile) throw aiError('invalid_ai_result', 502);
     } else if (request.expectJson || request.input.response_json_schema) {
       result = parseAiJson(result);
       if (!result || typeof result !== 'object' || Array.isArray(result) || !Object.keys(result).length) throw aiError('invalid_ai_result', 502);
@@ -88,7 +100,7 @@ export async function executePaidAi(base44, user, entitlement, request, requestI
     committed = true;
     await release(base44, claimed, lock, false);
     await mirrorToRecord(base44, user.id, await readAccount(base44, user.id));
-    return {result, duplicate: false, cost: entitlement.isAdmin ? 0 : request.cost};
+    return {result: await playableNarration(base44, result), duplicate: false, cost: entitlement.isAdmin ? 0 : request.cost};
   } catch (error) {
     // Never refund a durable success just because the response/mirror failed.
     if (committed) throw aiError('result_temporarily_unavailable', 503);

@@ -63,9 +63,11 @@ export async function synthesizeNarration(base44, input) {
     audio.set(part, offset);
     offset += part.length;
   }
-  // Public, permanent URL: the old speech integration returned one too, so a
-  // stored narration result stays playable instead of expiring with a signature.
+  // Stored privately. The caller mints a short-lived signed link when it
+  // answers, which is the playback path the app already uses on iOS for
+  // evidence media; the durable pointer stays a file_uri, never a link that
+  // expires inside a saved result.
   const file = new File([audio], 'narration.mp3', { type: 'audio/mpeg' });
-  const { file_url } = await base44.asServiceRole.integrations.Core.UploadPublicFile({ file });
-  return { url: file_url };
+  const { file_uri } = await base44.asServiceRole.integrations.Core.UploadPrivateFile({ file });
+  return { file_uri };
 }
