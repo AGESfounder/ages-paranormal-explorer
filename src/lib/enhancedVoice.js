@@ -1,19 +1,39 @@
-// The voice Enhanced narration asks the server for. These are the gateway
-// voices with delivery instructions written for a ghost tour (see
-// base44/shared/narrationVoices.js — the ids must match on both sides).
-// A stored id from the old five-voice list falls back to the default.
-const KEY = 'ages_enhanced_voice';
+// The voice Enhanced narration asks the server for, in two groups served by two
+// engines (see base44/shared/narrationVoices.js — the ids must match on both
+// sides). The key is versioned so everyone starts on the new default.
+const KEY = 'ages_enhanced_voice_v2';
 
-export const ENHANCED_VOICES = [
-  { id: 'onyx', label: 'Onyx', tone: 'Deep and grave' },
-  { id: 'ash', label: 'Ash', tone: 'Gravelly and rough' },
-  { id: 'echo', label: 'Echo', tone: 'Low and hollow' },
-  { id: 'fable', label: 'Fable', tone: 'British storyteller' },
-  { id: 'ballad', label: 'Ballad', tone: 'Theatrical and dramatic' },
-  { id: 'verse', label: 'Verse', tone: 'Quiet and tense' },
+export const VOICE_GROUPS = [
+  {
+    id: 'ghost',
+    label: 'Ghost Voices',
+    hint: 'Darker, slower delivery',
+    voices: [
+      { id: 'ballad', label: 'Ballad', tone: 'Theatrical and dramatic' },
+      { id: 'onyx', label: 'Onyx', tone: 'Deep and grave' },
+      { id: 'ash', label: 'Ash', tone: 'Gravelly and rough' },
+      { id: 'echo', label: 'Echo', tone: 'Low and hollow' },
+      { id: 'fable', label: 'Fable', tone: 'British storyteller' },
+      { id: 'verse', label: 'Verse', tone: 'Quiet and tense' },
+    ],
+  },
+  {
+    id: 'classic',
+    label: 'Classic',
+    hint: 'The original narration voices',
+    voices: [
+      { id: 'storm', label: 'Storm', tone: 'Formal and authoritative' },
+      { id: 'river', label: 'River', tone: 'Calm and neutral' },
+      { id: 'honey', label: 'Honey', tone: 'Warm and soft' },
+      { id: 'sunny', label: 'Sunny', tone: 'Bright and upbeat' },
+      { id: 'spark', label: 'Spark', tone: 'Energetic and quick' },
+    ],
+  },
 ];
 
-export const DEFAULT_ENHANCED_VOICE = 'onyx';
+export const ENHANCED_VOICES = VOICE_GROUPS.flatMap((group) => group.voices);
+
+export const DEFAULT_ENHANCED_VOICE = 'ballad';
 
 export function getEnhancedVoice() {
   try {

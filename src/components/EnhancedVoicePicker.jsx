@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Play, Square } from 'lucide-react';
 import { paidSpeech } from '@/lib/paidAi';
 import {
-  ENHANCED_VOICES, getEnhancedVoice, setEnhancedVoice,
+  VOICE_GROUPS, getEnhancedVoice, setEnhancedVoice,
   DELIVERY_PRESETS, getDelivery, setDelivery, applyDeliveryToAudio,
 } from '@/lib/enhancedVoice';
 
@@ -65,31 +65,39 @@ export default function EnhancedVoicePicker() {
     <div className="space-y-3">
       <div>
         <p className="text-sm text-foreground">Enhanced Narration Voice</p>
-        <p className="text-[10px] text-muted-foreground">Ghost-tour voices for server-generated narration. Saved tours keep the voice they were downloaded with.</p>
+        <p className="text-[10px] text-muted-foreground">The voice for server-generated narration. Saved tours keep the voice they were downloaded with.</p>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        {ENHANCED_VOICES.map((v) => {
-          const active = v.id === voice;
-          return (
-            <button
-              key={v.id}
-              type="button"
-              onClick={() => choose(v.id)}
-              aria-pressed={active}
-              className={`text-left rounded-lg border px-3 py-2 transition-colors min-h-[44px] ${
-                active
-                  ? 'border-primary/60 bg-primary/10'
-                  : 'border-border/50 bg-secondary/20 hover:bg-secondary/40'
-              }`}
-            >
-              <span className={`block font-heading text-xs uppercase tracking-wider ${active ? 'text-primary' : 'text-foreground'}`}>
-                {v.label}
-              </span>
-              <span className="block text-[10px] text-muted-foreground">{v.tone}</span>
-            </button>
-          );
-        })}
-      </div>
+      {VOICE_GROUPS.map((group) => (
+        <div key={group.id} className="space-y-2">
+          <div className="flex items-baseline justify-between gap-2">
+            <p className="text-[11px] font-heading uppercase tracking-wider text-primary">{group.label}</p>
+            <p className="text-[10px] text-muted-foreground">{group.hint}</p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {group.voices.map((v) => {
+              const active = v.id === voice;
+              return (
+                <button
+                  key={v.id}
+                  type="button"
+                  onClick={() => choose(v.id)}
+                  aria-pressed={active}
+                  className={`text-left rounded-lg border px-3 py-2 transition-colors min-h-[44px] ${
+                    active
+                      ? 'border-primary/60 bg-primary/10'
+                      : 'border-border/50 bg-secondary/20 hover:bg-secondary/40'
+                  }`}
+                >
+                  <span className={`block font-heading text-xs uppercase tracking-wider ${active ? 'text-primary' : 'text-foreground'}`}>
+                    {v.label}
+                  </span>
+                  <span className="block text-[10px] text-muted-foreground">{v.tone}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
       <div className="pt-1">
         <p className="text-sm text-foreground">Delivery</p>
         <p className="text-[10px] text-muted-foreground mb-2">How the voice is played — this is what makes it sound haunted. Applies to saved tours too.</p>
