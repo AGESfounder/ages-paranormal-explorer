@@ -10,6 +10,7 @@
 
 import { paidSpeech } from '@/lib/paidAi';
 import { stripUrlsForNarration } from '@/lib/urlText';
+import { getEnhancedVoice } from '@/lib/enhancedVoice';
 import { condenseTextsBatch, cacheCondensation, truncateText } from '@/lib/narrationLength';
 import { isNativeApp } from '@/lib/deviceCapabilities';
 
@@ -265,7 +266,7 @@ export async function generateTourAudio(tour, stops, onProgress, narrationLength
       // as live playback, so a source citation in the text is never read aloud.
       const result = await paidSpeech({
         text: stripUrlsForNarration(item.text),
-        voice: 'storm',
+        voice: getEnhancedVoice(),
       });
 
       // Fetch the audio blob and store it

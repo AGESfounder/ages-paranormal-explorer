@@ -16,6 +16,7 @@ import { getBlockedUsers, unblockUser } from '@/lib/userBlocks';
 import { setMusicSettings } from '@/lib/hauntedAudio';
 import { setLocationTrackingEnabled } from '@/lib/deviceCapabilities';
 import DeviceVoicePicker from '@/components/DeviceVoicePicker';
+import EnhancedVoicePicker from '@/components/EnhancedVoicePicker';
 import DashboardNarrationIndicator from '@/components/DashboardNarrationIndicator';
 import { useAuth } from '@/lib/AuthContext';
 import { clearOfflineTourUserAssociation } from '@/lib/offlineTours';
@@ -209,6 +210,9 @@ export default function Settings() {
             {user && <DashboardNarrationIndicator user={user} />}
           </div>
           <div className="p-3">
+            <EnhancedVoicePicker />
+          </div>
+          <div className="p-3 border-t border-border/30">
             <p className="text-[11px] text-muted-foreground mb-3">
               Configure your device's built-in voice for Device Narration mode (free, no credits). Enhanced narration uses server-generated audio and costs narration energy.
             </p>

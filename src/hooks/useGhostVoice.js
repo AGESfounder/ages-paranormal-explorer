@@ -6,6 +6,7 @@ import { isNativeToolSpeech, getToolVoices, speakToolText, stopToolSpeech } from
 import { synthesizeCue, isLoudCue } from '@/lib/toolCues';
 import { markLoudCue } from '@/lib/sensorQuiet';
 import { buildMicChain } from '@/lib/micRecordChain';
+import { getEnhancedVoice } from '@/lib/enhancedVoice';
 
 // A saved Device Voice Picker selection (localStorage
 // 'ages_device_voice_uri') is addressed directly by its voiceURI: the
@@ -224,7 +225,7 @@ export default function useGhostVoice() {
     try {
       const result = await paidSpeech({
         text: sanitizeText(text),
-        voice: opts.voice || 'storm',
+        voice: opts.voice || getEnhancedVoice(),
       });
 
       startEerieBackground();

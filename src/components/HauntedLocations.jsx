@@ -178,7 +178,7 @@ export default function HauntedLocations() {
 
   const handleNarrate = (loc) => {
     if (narratingId === loc.id) { stop(); setNarratingId(null); }
-    else { setNarratingId(loc.id); narrate(loc.overview || loc.name, { voice: 'storm' }); }
+    else { setNarratingId(loc.id); narrate(loc.overview || loc.name); }
   };
 
   const buildLocations = async (lat, lon) => {
