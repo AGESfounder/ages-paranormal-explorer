@@ -108,7 +108,7 @@ export default function TourDetail() {
     }
     toast({ title: 'Offline tour removed', description: 'Saved data cleared from this device.' });
   };
-  const { isSpeaking, isGenerating, narrate: rawNarrate } = useGhostVoice();
+  const { isSpeaking, isGenerating, narrate: rawNarrate, unlock: unlockNarration, stop: stopNarration } = useGhostVoice();
   const { gateNarration, showUpgrade, setShowUpgrade, gateReason, setGateReason, user, isPaid } = useEnergyGate();
   const { status: storyBuild, retry: retryStoryBuild } = useTourStoryBuild({
     tour, stops, user,
@@ -122,6 +122,10 @@ export default function TourDetail() {
   // Gated narration wrapper — checks for pre-generated offline audio first,
   // then falls back to live TTS generation (which costs narration credits).
   const narrate = async (text, opts = {}) => {
+    if (narrationMode !== 'device') {
+      if (isSpeaking || isGenerating) { stopNarration(); return; }
+      unlockNarration(); // Keep Apple's original tap, before the async cache lookup.
+    }
     const cleanText = stripUrlsForNarration(text);
     // Device mode: free, client-side TTS — no server call, no energy cost,
     // no offline-audio intercept.
@@ -130,9 +134,7 @@ export default function TourDetail() {
       rawNarrate(cleanText, { ...opts, useDeviceVoice: true });
       return;
     }
-    // Check for pre-generated offline audio FIRST — before the isSpeaking
-    // check, so offline audio plays even if a previous live TTS attempt
-    // left isSpeaking/isGenerating stuck.
+    // Prefer downloaded narration before spending energy on new audio.
     if (tour?.id) {
       const audioKey = opts?.audioKey || (text === tour.introduction ? 'intro' : text === tour.conclusion ? 'conclusion' : text === tour.description ? 'description' : null);
       if (audioKey) {

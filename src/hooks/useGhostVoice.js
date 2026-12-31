@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useState, useCallback, useRef, useEffect, createElement } from 'react';
 import { paidSpeech } from '@/lib/paidAi';
 import { toast } from '@/components/ui/use-toast';
 import { audioAcquire, audioRelease, getMusicSettings } from '@/lib/hauntedAudio';
@@ -6,7 +6,9 @@ import { isNativeToolSpeech, getToolVoices, speakToolText, stopToolSpeech } from
 import { synthesizeCue, isLoudCue } from '@/lib/toolCues';
 import { markLoudCue } from '@/lib/sensorQuiet';
 import { buildMicChain } from '@/lib/micRecordChain';
-import { getEnhancedVoice, applyDeliveryToNode, applyDeliveryToAudio } from '@/lib/enhancedVoice';
+import { getEnhancedVoice } from '@/lib/enhancedVoice';
+import { createNarrationPlayer } from '@/lib/narrationPlayer';
+import NarrationRetryAction from '@/components/NarrationRetryAction';
 
 // A saved Device Voice Picker selection (localStorage
 // 'ages_device_voice_uri') is addressed directly by its voiceURI: the
@@ -37,10 +39,30 @@ export default function useGhostVoice() {
   // (stop() or the newer speak owns state and the busy bus), so speech can
   // never START after the user already stopped or the page was left.
   const deviceSpeechGenRef = useRef(0);
+  const enhancedGenRef = useRef(0);
+  const retryToastRef = useRef(null);
+  const enhancedPlaybackRef = useRef(null);
+  if (!enhancedPlaybackRef.current) {
+    enhancedPlaybackRef.current = createNarrationPlayer({
+      getContext: () => {
+        if (!audioCtxRef.current || audioCtxRef.current.state === 'closed') {
+          audioCtxRef.current = new (window.AudioContext || window.webkitAudioContext)();
+          recordDestRef.current = null;
+          micOnlyDestRef.current = null;
+        }
+        try { if (!recordDestRef.current) recordDestRef.current = audioCtxRef.current.createMediaStreamDestination(); } catch {}
+        return audioCtxRef.current;
+      },
+      getRecordingDestination: () => recordDestRef.current,
+    });
+  }
 
   useEffect(() => {
     return () => {
       deviceSpeechGenRef.current += 1; // block a pending native speakDevice
+      enhancedGenRef.current += 1;
+      enhancedPlaybackRef.current.stop();
+      retryToastRef.current?.dismiss();
       // Drop this hook's hold on the audio bus: narration still playing when
       // the page unmounts would otherwise keep the ambience ducked for the
       // rest of the app run.
@@ -186,109 +208,85 @@ export default function useGhostVoice() {
     return result;
   };
 
-  // Call within a user gesture (e.g. a button tap) to unlock Web Audio + HTML
-  // audio playback so speech triggered later by non-gesture events (sensors)
-  // can actually play on iOS.
-  const unlock = useCallback(() => {
+  // Page wrappers call this BEFORE their async offline lookup. Direct callers
+  // are also covered by speak(), before authorization or generation begins.
+  const unlock = useCallback(() => enhancedPlaybackRef.current.unlock(), []);
+
+  const playPrepared = useCallback(async function playPrepared(url, opts, generation) {
+    const current = () => generation === enhancedGenRef.current;
     try {
-      if (!audioCtxRef.current) {
-        audioCtxRef.current = new (window.AudioContext || window.webkitAudioContext)();
-      }
-      audioCtxRef.current.resume();
-      const ctx = audioCtxRef.current;
-      try { if (!recordDestRef.current) recordDestRef.current = ctx.createMediaStreamDestination(); } catch {}
-      const buf = ctx.createBuffer(1, 1, 8000);
-      const s = ctx.createBufferSource();
-      s.buffer = buf;
-      s.connect(ctx.destination);
-      s.start();
-    } catch {}
-    try {
-      const a = new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=');
-      a._hauntedMusic = true; // silent unlock buffer — don't pause the ambience
-      a.volume = 0;
-      a.play().then(() => a.pause()).catch(() => {});
-    } catch {}
-  }, []);
+      await enhancedPlaybackRef.current.play(url, opts, () => {
+        if (!current()) return;
+        setIsGenerating(false);
+        setIsSpeaking(true);
+        opts.onError?.(null);
+        startEerieBackground();
+      });
+      if (!current()) return;
+      setIsGenerating(false);
+      setIsSpeaking(false);
+      stopEerieBackground();
+      releaseNarration();
+    } catch (error) {
+      if (!current()) return;
+      setIsGenerating(false);
+      setIsSpeaking(false);
+      stopEerieBackground();
+      releaseNarration();
+      opts.onError?.(error.message);
+      // A playback failure is NOT a generation failure. Retain this exact audio
+      // and retry it from a fresh user gesture, without calling paidSpeech again.
+      const notice = toast({
+        duration: 0,
+        title: 'Narration audio is ready',
+        description: `Tap Play audio to start it without another energy charge. ${error.message}`,
+        action: createElement(NarrationRetryAction, { onClick: () => {
+          if (!current()) return;
+          retryToastRef.current?.dismiss();
+          unlock();
+          setIsGenerating(true);
+          acquireNarration();
+          void playPrepared(url, opts, generation);
+        } }),
+      });
+      retryToastRef.current = { dismiss: () => {
+        notice.update({ className: 'hidden', action: null });
+        notice.dismiss();
+      } };
+    }
+  }, [unlock]);
 
   const speak = useCallback(async (text, opts = {}) => {
-    // Stop any current playback so a new word can be spoken immediately
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current.currentTime = 0;
-      audioRef.current = null;
-    }
+    const generation = ++enhancedGenRef.current;
+    retryToastRef.current?.dismiss();
+    enhancedPlaybackRef.current.stop();
+    if (audioRef.current) { audioRef.current.pause(); audioRef.current = null; }
+    if (srcRef.current) { srcRef.current.onended = null; try { srcRef.current.stop(); } catch {} srcRef.current = null; }
     stopEerieBackground();
-    releaseNarration();
+    acquireNarration();
+    unlock();
     setIsSpeaking(false);
     setIsGenerating(true);
     try {
-      const result = await paidSpeech({
-        text: sanitizeText(text),
-        voice: opts.voice || getEnhancedVoice(),
-      });
-
-      startEerieBackground();
-
-      // Prefer Web Audio (unlocked via unlock()) so non-gesture-triggered
-      // speech plays on iOS. Fall back to HTMLAudio if unavailable/blocked.
-      const ctx = audioCtxRef.current;
-      if (ctx && ctx.state === 'running') {
-        try {
-          const resp = await fetch(result.url);
-          const ab = await resp.arrayBuffer();
-          const audioBuf = await ctx.decodeAudioData(ab);
-          if (srcRef.current) { try { srcRef.current.stop(); } catch {} }
-          const sNode = ctx.createBufferSource();
-          sNode.buffer = audioBuf;
-          applyDeliveryToNode(sNode, { creepy: opts.creepy });
-          const gainNode = ctx.createGain();
-          gainNode.gain.value = opts.volume || 1.0;
-          sNode.connect(gainNode);
-          gainNode.connect(ctx.destination);
-          if (recordDestRef.current) gainNode.connect(recordDestRef.current);
-          srcRef.current = sNode;
-          setIsGenerating(false);
-          setIsSpeaking(true);
-          acquireNarration();
-          sNode.onended = () => { setIsSpeaking(false); stopEerieBackground(); releaseNarration(); srcRef.current = null; };
-          sNode.start();
-          return;
-        } catch {}
-      }
-
-      const audio = new Audio(result.url);
-      audioRef.current = audio;
-      audio.volume = Math.min(1, opts.volume || 1.0);
-      applyDeliveryToAudio(audio, { creepy: opts.creepy });
-      setIsGenerating(false);
-      setIsSpeaking(true);
-      acquireNarration();
-
-      audio.onended = () => {
-        setIsSpeaking(false);
-        stopEerieBackground();
-        releaseNarration();
-        audioRef.current = null;
-      };
-      audio.onerror = () => {
-        setIsSpeaking(false);
-        stopEerieBackground();
-        releaseNarration();
-        audioRef.current = null;
-      };
-
-      await audio.play();
-    } catch (err) {
-      toast({ title: 'Narration unavailable', description: err.message, variant: 'destructive' });
+      const result = await paidSpeech({ text: sanitizeText(text), voice: opts.voice || getEnhancedVoice() });
+      if (generation !== enhancedGenRef.current) return;
+      if (!result?.url) throw new Error('Narration generation returned no audio.');
+      await playPrepared(result.url, opts, generation);
+    } catch (error) {
+      if (generation !== enhancedGenRef.current) return;
+      opts.onError?.(error.message);
+      toast({ title: 'Narration generation unavailable', description: error.message, variant: 'destructive' });
       setIsGenerating(false);
       setIsSpeaking(false);
       stopEerieBackground();
       releaseNarration();
     }
-  }, [isSpeaking, isGenerating]);
+  }, [unlock, playPrepared]);
 
   const stop = useCallback(() => {
+    enhancedGenRef.current += 1;
+    enhancedPlaybackRef.current.stop();
+    retryToastRef.current?.dismiss();
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
@@ -311,54 +309,21 @@ export default function useGhostVoice() {
     setIsGenerating(false);
   }, []);
 
-  // Play a pre-generated TTS audio URL via Web Audio. Defined before narrate
-  // to avoid a temporal-dead-zone reference in narrate's dependency array.
+  // Saved and live narration use the same player, including starting the
+  // decoded source and recovering playback without generating more audio.
   const playPreGenerated = useCallback(async (url, opts = {}) => {
+    const generation = ++enhancedGenRef.current;
+    retryToastRef.current?.dismiss();
+    enhancedPlaybackRef.current.stop();
     if (audioRef.current) { audioRef.current.pause(); audioRef.current = null; }
-    if (srcRef.current) { try { srcRef.current.stop(); } catch {} srcRef.current = null; }
+    if (srcRef.current) { srcRef.current.onended = null; try { srcRef.current.stop(); } catch {} srcRef.current = null; }
     stopEerieBackground();
-    releaseNarration();
-    // Clear any stuck state from a previous speak() attempt so the UI
-    // reflects the new playback and the toggle (press-to-stop) works.
+    acquireNarration();
+    unlock();
     setIsSpeaking(false);
-    setIsGenerating(false);
-    try {
-      const ctx = audioCtxRef.current;
-      if (ctx) { try { await ctx.resume(); } catch {} }
-      if (!ctx || ctx.state !== 'running') {
-        const audio = new Audio(url);
-        audioRef.current = audio;
-        audio.volume = Math.min(1, opts.volume || 1.0);
-        applyDeliveryToAudio(audio, { creepy: opts.creepy });
-        setIsSpeaking(true);
-        return new Promise(resolve => {
-          audio.onended = () => { setIsSpeaking(false); audioRef.current = null; resolve(); };
-          audio.onerror = () => { setIsSpeaking(false); audioRef.current = null; resolve(); };
-          audio.play().catch(() => { setIsSpeaking(false); resolve(); });
-        });
-      }
-      const resp = await fetch(url);
-      const ab = await resp.arrayBuffer();
-      const audioBuf = await ctx.decodeAudioData(ab);
-      const sNode = ctx.createBufferSource();
-      sNode.buffer = audioBuf;
-      applyDeliveryToNode(sNode, { creepy: opts.creepy });
-      const gainNode = ctx.createGain();
-      gainNode.gain.value = opts.volume || 1.0;
-      sNode.connect(gainNode);
-      gainNode.connect(ctx.destination);
-      if (recordDestRef.current) gainNode.connect(recordDestRef.current);
-      srcRef.current = sNode;
-      setIsSpeaking(true);
-      acquireNarration();
-      return new Promise(resolve => {
-        sNode.onended = () => { setIsSpeaking(false); releaseNarration(); srcRef.current = null; resolve(); };
-      });
-    } catch (err) {
-      setIsSpeaking(false);
-      releaseNarration();
-    }
-  }, []);
+    setIsGenerating(true);
+    await playPrepared(url, opts, generation);
+  }, [unlock, playPrepared]);
 
   // Device-side TTS. Used only for the device-narration mode — no server
   // GenerateSpeech call, no credit cost. On Capacitor native platforms
@@ -369,6 +334,9 @@ export default function useGhostVoice() {
   // speechSynthesis is kept, preferring a male British-English voice and
   // falling back to any English voice.
   const speakDevice = useCallback((text, opts = {}) => {
+    enhancedGenRef.current += 1;
+    enhancedPlaybackRef.current.stop();
+    retryToastRef.current?.dismiss();
     if (audioRef.current) { audioRef.current.pause(); audioRef.current = null; }
     if (srcRef.current) { try { srcRef.current.stop(); } catch {} srcRef.current = null; }
     stopEerieBackground();
@@ -630,6 +598,9 @@ export default function useGhostVoice() {
   // Play a pre-decoded AudioBuffer via Web Audio (captured in recording).
   // Returns a promise that resolves when the audio ends.
   const playAudioBuffer = useCallback(async (buffer, opts = {}) => {
+    enhancedGenRef.current += 1;
+    enhancedPlaybackRef.current.stop();
+    retryToastRef.current?.dismiss();
     if (audioRef.current) { audioRef.current.pause(); audioRef.current = null; }
     if (srcRef.current) { try { srcRef.current.stop(); } catch {} srcRef.current = null; }
     stopEerieBackground();
@@ -648,6 +619,7 @@ export default function useGhostVoice() {
       acquireNarration();
       return new Promise(resolve => {
         sNode.onended = () => { releaseNarration(); srcRef.current = null; resolve(); };
+        sNode.start();
       });
     } catch (err) {
       releaseNarration();

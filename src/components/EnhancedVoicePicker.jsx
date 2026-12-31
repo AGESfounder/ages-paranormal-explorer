@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState } from 'react';
 import { Play, Square } from 'lucide-react';
-import { paidSpeech } from '@/lib/paidAi';
+import useGhostVoice from '@/hooks/useGhostVoice';
 import {
   VOICE_GROUPS, getEnhancedVoice, setEnhancedVoice,
-  DELIVERY_PRESETS, getDelivery, setDelivery, applyDeliveryToAudio,
+  DELIVERY_PRESETS, getDelivery, setDelivery,
 } from '@/lib/enhancedVoice';
 
 // Picks the voice Enhanced narration asks the server for, and how it is
@@ -16,18 +16,9 @@ const PREVIEW_TEXT = 'The fog gathers at the gate. Something inside is listening
 export default function EnhancedVoicePicker() {
   const [voice, setVoice] = useState(getEnhancedVoice);
   const [delivery, setDeliveryId] = useState(() => getDelivery().id);
-  const [previewing, setPreviewing] = useState(false);
   const [error, setError] = useState(null);
-  const audioRef = useRef(null);
-
-  const stopPreview = () => {
-    if (audioRef.current) { try { audioRef.current.pause(); } catch {} audioRef.current = null; }
-    setPreviewing(false);
-  };
-
-  useEffect(() => () => {
-    if (audioRef.current) { try { audioRef.current.pause(); } catch {} }
-  }, []);
+  const { speak, stop: stopPreview, isSpeaking, isGenerating } = useGhostVoice();
+  const previewing = isSpeaking || isGenerating;
 
   const choose = (id) => {
     stopPreview();
@@ -43,22 +34,10 @@ export default function EnhancedVoicePicker() {
     setDelivery(id);
   };
 
-  const preview = async () => {
+  const preview = () => {
     if (previewing) { stopPreview(); return; }
     setError(null);
-    setPreviewing(true);
-    try {
-      const result = await paidSpeech({ text: PREVIEW_TEXT, voice });
-      const audio = new Audio(result.url);
-      applyDeliveryToAudio(audio);
-      audioRef.current = audio;
-      audio.onended = () => { audioRef.current = null; setPreviewing(false); };
-      audio.onerror = () => { audioRef.current = null; setPreviewing(false); };
-      await audio.play();
-    } catch (e) {
-      stopPreview();
-      setError(e?.message || 'Could not play the preview.');
-    }
+    void speak(PREVIEW_TEXT, { voice, onError: setError });
   };
 
   return (

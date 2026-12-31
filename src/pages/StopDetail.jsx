@@ -67,7 +67,7 @@ export default function StopDetail() {
   const [showAccessInfo, setShowAccessInfo] = useState(false);
   const [people, setPeople] = useState([]);
   const [selectedPerson, setSelectedPerson] = useState(null);
-  const { isSpeaking, isGenerating, narrate: rawNarrate, stop: stopNarration } = useGhostVoice();
+  const { isSpeaking, isGenerating, narrate: rawNarrate, stop: stopNarration, unlock: unlockNarration } = useGhostVoice();
   const { gateNarration, showUpgrade, setShowUpgrade, gateReason, setGateReason, user, isPaid } = useEnergyGate();
   const { mode: narrationMode, setMode: setNarrationMode } = useNarrationMode(user);
   const canEnhance = canUseEnhanced(user);
@@ -97,6 +97,10 @@ export default function StopDetail() {
   // Gated narration wrapper — checks for pre-generated offline audio first,
   // then falls back to live TTS generation (which costs narration credits).
   const narrate = async (text, opts = {}) => {
+    if (narrationMode !== 'device') {
+      if (isSpeaking || isGenerating) { stopNarration(); return; }
+      unlockNarration(); // Keep Apple's original tap, before the async cache lookup.
+    }
     const cleanText = stripUrlsForNarration(text);
     // Device mode: free, client-side TTS — no server call, no energy cost,
     // no offline-audio intercept.
