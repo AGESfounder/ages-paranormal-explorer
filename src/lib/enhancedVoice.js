@@ -35,12 +35,12 @@ export function setEnhancedVoice(id) {
 const DELIVERY_KEY = 'ages_enhanced_delivery';
 
 export const DELIVERY_PRESETS = [
+  { id: 'natural', label: 'Natural', tone: 'Exactly as the service speaks it', rate: 1, pitch: 0 },
   { id: 'haunting', label: 'Haunting', tone: 'Slower, deeper house voice', rate: 0.9, pitch: -220 },
   { id: 'grave', label: 'Grave', tone: 'Slowest and heaviest', rate: 0.8, pitch: -400 },
-  { id: 'natural', label: 'Natural', tone: 'Exactly as the service speaks it', rate: 1, pitch: 0 },
 ];
 
-export const DEFAULT_DELIVERY = 'haunting';
+export const DEFAULT_DELIVERY = 'natural';
 
 export function getDelivery() {
   try {
