@@ -18,7 +18,7 @@
     "postinstall": "patch-package"
   },
   "dependencies": {
-    "@base44/sdk": "^0.8.74",
+    "@base44/sdk": "^0.8.76",
     "@base44/vite-plugin": "^1.0.57",
     "@capacitor-community/admob": "8.2.1",
     "@capacitor-community/text-to-speech": "6.1.0",
