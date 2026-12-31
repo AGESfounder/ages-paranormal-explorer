@@ -1,4 +1,5 @@
 import { applyDeliveryToNode, applyDeliveryToAudio } from '@/lib/enhancedVoice';
+import { audioAcquire, audioRelease } from '@/lib/hauntedAudio';
 
 // A real, non-empty WAV. The previous zero-length WAV could not unlock iOS
 // media playback, and unlocking a disposable element never unlocks its replacement.
@@ -21,14 +22,22 @@ export function createNarrationPlayer({ getContext, getRecordingDestination }) {
   let controller = null;
   let cancel = null;
   let serial = 0;
+  // The player's own hold on the ambience bus. The hook's hold covers
+  // generation and the hand-over; this one covers the audio itself and is only
+  // given up when it truly ends or is stopped — so the background music can
+  // never come back underneath the voice.
+  let playbackHold = null;
+  const holdAmbience = () => { if (!playbackHold) playbackHold = audioAcquire('Narration playback'); };
+  const releaseAmbience = () => { audioRelease(playbackHold); playbackHold = null; };
 
   function stop() {
     serial += 1;
     cancel?.(); cancel = null;
     controller?.abort(); controller = null;
-    if (audio) { audio.onended = null; audio.onerror = null; audio.pause(); }
+    if (audio) { audio.onended = null; audio.onerror = null; audio.pause(); audio._agesSilentMedia = true; }
     if (source) { source.onended = null; try { source.stop(); } catch {} source = null; }
     gain?.disconnect(); gain = null;
+    releaseAmbience();
   }
 
   // Must run in the original tap, BEFORE cache lookups, authorization or AI.
@@ -85,19 +94,21 @@ export function createNarrationPlayer({ getContext, getRecordingDestination }) {
       const recording = getRecordingDestination?.();
       if (recording) gain.connect(recording);
       return await new Promise((resolve, reject) => {
-        cancel = () => resolve('cancelled');
+        cancel = () => { releaseAmbience(); resolve('cancelled'); };
         source.onended = () => {
+          releaseAmbience();
           if (!active()) return;
           source = null; gain?.disconnect(); gain = null; cancel = null;
           resolve('ended');
         };
-        try { source.start(); onStarted(); } catch (error) { reject(error); }
+        try { holdAmbience(); source.start(); onStarted(); } catch (error) { releaseAmbience(); reject(error); }
       });
     } catch (error) {
       if (!active()) return 'cancelled';
       webError = error;
       if (source) { source.onended = null; try { source.stop(); } catch {} source = null; }
       gain?.disconnect(); gain = null;
+      releaseAmbience();
     }
     if (!active()) return 'cancelled';
     // Reuse the SAME element primed by the tap. No second generation or charge.
@@ -109,6 +120,8 @@ export function createNarrationPlayer({ getContext, getRecordingDestination }) {
         if (settled) return;
         settled = true; clearTimeout(timer);
         if (active()) { audio.onended = null; audio.onerror = null; cancel = null; }
+        releaseAmbience();
+        audio._agesSilentMedia = true;
         if (error) {
           audio.pause();
           const detail = `${webError?.name || 'WebAudioUnavailable'} / ${error.name || 'MediaError'}${audio.error?.code ? ` ${audio.error.code}` : ''}`;
@@ -121,6 +134,11 @@ export function createNarrationPlayer({ getContext, getRecordingDestination }) {
       audio.src = url;
       audio.volume = Math.min(1, Math.max(0, opts.volume ?? 1));
       applyDeliveryToAudio(audio, opts);
+      // Carry the real narration as ordinary media again: the ambience player
+      // watches playing media on its own, so it ducks for the voice exactly as
+      // it did before the shared player existed.
+      audio._agesSilentMedia = false;
+      holdAmbience();
       timer = setTimeout(() => finish(null, { name: 'AudioLoadTimeout' }), 20000);
       audio.play().then(() => {
         if (!active() || settled) return;
