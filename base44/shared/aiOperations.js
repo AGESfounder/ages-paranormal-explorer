@@ -1,5 +1,6 @@
 import { planSpend, readAccount, mirrorToRecord } from './energy.js';
 import { aiError, reservationUpdate, refundUpdate, parseAiJson } from './aiPolicy.js';
+import { synthesizeNarration } from './gatewaySpeech.js';
 
 const STALE_MS = 10 * 60 * 1000; // Beyond the platform's five-minute execution limit.
 async function receipt(base44, userId, requestId) {
@@ -68,7 +69,7 @@ export async function executePaidAi(base44, user, entitlement, request, requestI
     }
     row = await base44.asServiceRole.entities.AiOperation.create({user_id: user.id, request_id: requestId, payload_hash: hash, kind: request.kind, status: 'pending', cost: entitlement.isAdmin ? 0 : request.cost, charge: plan.pools});
     const core = base44.asServiceRole.integrations.Core;
-    let result = request.kind === 'generation' ? await core.InvokeLLM(request.input) : await core.GenerateSpeech(request.input);
+    let result = request.kind === 'generation' ? await core.InvokeLLM(request.input) : await synthesizeNarration(base44, request.input);
     if (request.kind === 'narration') {
       if (typeof result?.url !== 'string' || !result.url.startsWith('https://')) throw aiError('invalid_ai_result', 502);
     } else if (request.expectJson || request.input.response_json_schema) {

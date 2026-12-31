@@ -65,7 +65,7 @@ export default function EnhancedVoicePicker() {
     <div className="space-y-3">
       <div>
         <p className="text-sm text-foreground">Enhanced Narration Voice</p>
-        <p className="text-[10px] text-muted-foreground">The voice used for server-generated narration. Saved tours keep the voice they were downloaded with.</p>
+        <p className="text-[10px] text-muted-foreground">Ghost-tour voices for server-generated narration. Saved tours keep the voice they were downloaded with.</p>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         {ENHANCED_VOICES.map((v) => {

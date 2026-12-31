@@ -1,18 +1,19 @@
-// The voice Enhanced narration asks the server speech service for.
-// These are the five voices the service offers; "storm" (formal, authoritative)
-// is the app's long-standing narration voice, so anyone who never opens the
-// picker hears exactly what they always have.
+// The voice Enhanced narration asks the server for. These are the gateway
+// voices with delivery instructions written for a ghost tour (see
+// base44/shared/narrationVoices.js — the ids must match on both sides).
+// A stored id from the old five-voice list falls back to the default.
 const KEY = 'ages_enhanced_voice';
 
 export const ENHANCED_VOICES = [
-  { id: 'storm', label: 'Storm', tone: 'Formal and authoritative' },
-  { id: 'river', label: 'River', tone: 'Calm and neutral' },
-  { id: 'honey', label: 'Honey', tone: 'Warm and soft' },
-  { id: 'sunny', label: 'Sunny', tone: 'Bright and upbeat' },
-  { id: 'spark', label: 'Spark', tone: 'Energetic and quick' },
+  { id: 'onyx', label: 'Onyx', tone: 'Deep and grave' },
+  { id: 'ash', label: 'Ash', tone: 'Gravelly and rough' },
+  { id: 'echo', label: 'Echo', tone: 'Low and hollow' },
+  { id: 'fable', label: 'Fable', tone: 'British storyteller' },
+  { id: 'ballad', label: 'Ballad', tone: 'Theatrical and dramatic' },
+  { id: 'verse', label: 'Verse', tone: 'Quiet and tense' },
 ];
 
-export const DEFAULT_ENHANCED_VOICE = 'storm';
+export const DEFAULT_ENHANCED_VOICE = 'onyx';
 
 export function getEnhancedVoice() {
   try {

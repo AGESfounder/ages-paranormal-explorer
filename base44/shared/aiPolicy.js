@@ -1,3 +1,5 @@
+import { NARRATION_VOICE_IDS, DEFAULT_NARRATION_VOICE } from './narrationVoices.js';
+
 // Fixed server prices, not client-reported costs or balances.
 export function aiError(reason, status = 400) {
   return Object.assign(new Error(reason), { reason, status });
@@ -8,8 +10,9 @@ export function normalizeAiRequest(body) {
   const source = body.input || {};
   if (kind === 'narration') {
     if (typeof source.text !== 'string' || !source.text.trim() || source.text.length > 5000) throw aiError('invalid_narration_text');
-    const voice = source.voice || 'storm';
-    if (!['river', 'honey', 'sunny', 'storm', 'spark'].includes(voice)) throw aiError('invalid_voice');
+    // An unknown or retired voice (including the old five) falls back to the
+    // default rather than failing, so a client mid-update still gets audio.
+    const voice = NARRATION_VOICE_IDS.includes(source.voice) ? source.voice : DEFAULT_NARRATION_VOICE;
     return { kind, cost: Math.ceil(source.text.length / 50), input: { text: source.text, voice } };
   }
   if (kind !== 'generation') throw aiError('invalid_kind');
