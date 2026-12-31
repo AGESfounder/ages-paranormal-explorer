@@ -1,15 +1,21 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Play, Square } from 'lucide-react';
 import { paidSpeech } from '@/lib/paidAi';
-import { ENHANCED_VOICES, getEnhancedVoice, setEnhancedVoice } from '@/lib/enhancedVoice';
+import {
+  ENHANCED_VOICES, getEnhancedVoice, setEnhancedVoice,
+  DELIVERY_PRESETS, getDelivery, setDelivery, applyDeliveryToAudio,
+} from '@/lib/enhancedVoice';
 
-// Picks the voice Enhanced narration asks the server for. Every live narration
-// and every offline download reads this preference; a saved tour keeps the
-// audio it was downloaded with.
+// Picks the voice Enhanced narration asks the server for, and how it is
+// delivered. The service's voices are all bright, so the delivery (slower and
+// pitched down) is what makes narration sound like the house rather than an
+// announcer. Every live narration and every offline download reads both
+// preferences; a saved tour keeps the voice it was downloaded with.
 const PREVIEW_TEXT = 'The fog gathers at the gate. Something inside is listening.';
 
 export default function EnhancedVoicePicker() {
   const [voice, setVoice] = useState(getEnhancedVoice);
+  const [delivery, setDeliveryId] = useState(() => getDelivery().id);
   const [previewing, setPreviewing] = useState(false);
   const [error, setError] = useState(null);
   const audioRef = useRef(null);
@@ -30,6 +36,13 @@ export default function EnhancedVoicePicker() {
     setEnhancedVoice(id);
   };
 
+  const chooseDelivery = (id) => {
+    stopPreview();
+    setError(null);
+    setDeliveryId(id);
+    setDelivery(id);
+  };
+
   const preview = async () => {
     if (previewing) { stopPreview(); return; }
     setError(null);
@@ -37,6 +50,7 @@ export default function EnhancedVoicePicker() {
     try {
       const result = await paidSpeech({ text: PREVIEW_TEXT, voice });
       const audio = new Audio(result.url);
+      applyDeliveryToAudio(audio);
       audioRef.current = audio;
       audio.onended = () => { audioRef.current = null; setPreviewing(false); };
       audio.onerror = () => { audioRef.current = null; setPreviewing(false); };
@@ -75,6 +89,33 @@ export default function EnhancedVoicePicker() {
             </button>
           );
         })}
+      </div>
+      <div className="pt-1">
+        <p className="text-sm text-foreground">Delivery</p>
+        <p className="text-[10px] text-muted-foreground mb-2">How the voice is played — this is what makes it sound haunted. Applies to saved tours too.</p>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          {DELIVERY_PRESETS.map((d) => {
+            const active = d.id === delivery;
+            return (
+              <button
+                key={d.id}
+                type="button"
+                onClick={() => chooseDelivery(d.id)}
+                aria-pressed={active}
+                className={`text-left rounded-lg border px-3 py-2 transition-colors min-h-[44px] ${
+                  active
+                    ? 'border-primary/60 bg-primary/10'
+                    : 'border-border/50 bg-secondary/20 hover:bg-secondary/40'
+                }`}
+              >
+                <span className={`block font-heading text-xs uppercase tracking-wider ${active ? 'text-primary' : 'text-foreground'}`}>
+                  {d.label}
+                </span>
+                <span className="block text-[10px] text-muted-foreground">{d.tone}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
       <div className="flex items-center gap-2">
         <button

@@ -6,7 +6,7 @@ import { isNativeToolSpeech, getToolVoices, speakToolText, stopToolSpeech } from
 import { synthesizeCue, isLoudCue } from '@/lib/toolCues';
 import { markLoudCue } from '@/lib/sensorQuiet';
 import { buildMicChain } from '@/lib/micRecordChain';
-import { getEnhancedVoice } from '@/lib/enhancedVoice';
+import { getEnhancedVoice, applyDeliveryToNode, applyDeliveryToAudio } from '@/lib/enhancedVoice';
 
 // A saved Device Voice Picker selection (localStorage
 // 'ages_device_voice_uri') is addressed directly by its voiceURI: the
@@ -241,7 +241,7 @@ export default function useGhostVoice() {
           if (srcRef.current) { try { srcRef.current.stop(); } catch {} }
           const sNode = ctx.createBufferSource();
           sNode.buffer = audioBuf;
-          if (opts.creepy) sNode.playbackRate.value = 0.8;
+          applyDeliveryToNode(sNode, { creepy: opts.creepy });
           const gainNode = ctx.createGain();
           gainNode.gain.value = opts.volume || 1.0;
           sNode.connect(gainNode);
@@ -260,10 +260,7 @@ export default function useGhostVoice() {
       const audio = new Audio(result.url);
       audioRef.current = audio;
       audio.volume = Math.min(1, opts.volume || 1.0);
-      // Creepy mode: slow + deepen the playback for a haunting delivery
-      if (opts.creepy) {
-        audio.playbackRate = 0.8;
-      }
+      applyDeliveryToAudio(audio, { creepy: opts.creepy });
       setIsGenerating(false);
       setIsSpeaking(true);
       acquireNarration();
@@ -332,7 +329,7 @@ export default function useGhostVoice() {
         const audio = new Audio(url);
         audioRef.current = audio;
         audio.volume = Math.min(1, opts.volume || 1.0);
-        if (opts.creepy) audio.playbackRate = 0.8;
+        applyDeliveryToAudio(audio, { creepy: opts.creepy });
         setIsSpeaking(true);
         return new Promise(resolve => {
           audio.onended = () => { setIsSpeaking(false); audioRef.current = null; resolve(); };
@@ -345,7 +342,7 @@ export default function useGhostVoice() {
       const audioBuf = await ctx.decodeAudioData(ab);
       const sNode = ctx.createBufferSource();
       sNode.buffer = audioBuf;
-      if (opts.creepy) sNode.playbackRate.value = 0.8;
+      applyDeliveryToNode(sNode, { creepy: opts.creepy });
       const gainNode = ctx.createGain();
       gainNode.gain.value = opts.volume || 1.0;
       sNode.connect(gainNode);
