@@ -212,7 +212,10 @@ export default function HauntedMusic() {
       }
       const vol = shouldPlay ? hauntedVolume / 100 : 0;
       if (gainNode) {
-        a.volume = 1; // element at full; the gain node controls the level
+        // While ducked, silence the element itself too: a gain node whose audio
+        // context has been closed no longer mutes anything, and the ambience
+        // would come back at full level underneath narration.
+        a.volume = shouldPlay ? 1 : 0; // the gain node sets the level while playing
         gainNode.gain.value = vol;
       } else {
         a.volume = vol * 0.9; // fallback before Web Audio is set up

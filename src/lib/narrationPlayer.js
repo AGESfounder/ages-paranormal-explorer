@@ -67,6 +67,7 @@ export function createNarrationPlayer({ getContext, getRecordingDestination }) {
     const current = serial;
     const active = () => current === serial;
     let webError;
+    let startTime = 0;
     try {
       const ctx = getContext();
       controller = new AbortController();
@@ -96,12 +97,17 @@ export function createNarrationPlayer({ getContext, getRecordingDestination }) {
       return await new Promise((resolve, reject) => {
         cancel = () => { releaseAmbience(); resolve('cancelled'); };
         source.onended = () => {
-          releaseAmbience();
+          // An early end signal must never bring the music back under the voice:
+          // hold the ambience until the clip's real length has played out.
+          const rate = source.playbackRate?.value || 1;
+          const left = startTime + (buffer.duration || 0) / rate - ctx.currentTime;
+          if (left > 0.25) setTimeout(releaseAmbience, left * 1000);
+          else releaseAmbience();
           if (!active()) return;
           source = null; gain?.disconnect(); gain = null; cancel = null;
           resolve('ended');
         };
-        try { holdAmbience(); source.start(); onStarted(); } catch (error) { releaseAmbience(); reject(error); }
+        try { holdAmbience(); startTime = ctx.currentTime; source.start(); onStarted(); } catch (error) { releaseAmbience(); reject(error); }
       });
     } catch (error) {
       if (!active()) return 'cancelled';
@@ -129,7 +135,14 @@ export function createNarrationPlayer({ getContext, getRecordingDestination }) {
         } else resolve(result);
       };
       cancel = () => finish('cancelled');
-      audio.onended = () => finish('ended');
+      audio.onended = () => {
+        // Same guard on the media element: never let an early end reading
+        // bring the background music back before the voice has finished.
+        const total = Number.isFinite(audio.duration) ? audio.duration : 0;
+        const left = total ? total - (audio.currentTime || 0) : 0;
+        if (left > 0.4) { setTimeout(() => finish('ended'), left * 1000); return; }
+        finish('ended');
+      };
       audio.onerror = () => finish(null, { name: 'MediaError' });
       audio.src = url;
       audio.volume = Math.min(1, Math.max(0, opts.volume ?? 1));
